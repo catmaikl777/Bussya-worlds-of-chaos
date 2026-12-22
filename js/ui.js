@@ -245,7 +245,7 @@
   // ============ HUD ============
   let vignette = null;
   function makeVignette() { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; const c = cv.getContext('2d'); const g = c.createRadialGradient(640, 360, 260, 640, 360, 760); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,.62)'); c.fillStyle = g; c.fillRect(0, 0, 1280, 720); return cv; }
-  UI.drawVignette = function (ctx) { if (!vignette) vignette = makeVignette(); ctx.drawImage(vignette, 0, 0); };
+  UI.drawVignette = function (ctx) { if (!vignette) vignette = makeVignette(); ctx.drawImage(vignette, 0, 0, ctx.canvas.width, 720); };
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function txt(ctx, s, x, y, font, fill, align, stroke, sw) {
     ctx.save(); ctx.font = font; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
@@ -260,6 +260,8 @@
     const A = BWC.Art, C = BWC.CFG;
     ctx.save(); ctx.imageSmoothingEnabled = false;
     // ---- левая панель ----
+    const extra=ctx.canvas.width-1280;
+    ctx.save();ctx.translate(G2.safeLeft || 0,0);
     const px=18, py=16, pw=318, ph=120;
     const jade=p.char==='daughter'?'#c1a4ff':'#70f5d5';
     const panel=ctx.createLinearGradient(px,py,px+pw,py+ph);
@@ -294,6 +296,7 @@
     for (const ch of chips) { const label = ch[0] + ' ' + ch[1]; ctx.font = '12px Consolas, monospace'; const w = ctx.measureText(label).width + 12; rr(ctx, cx0, py + 92, w, 20, 5); ctx.fillStyle = ch[2] ? 'rgba(95,240,164,.16)' : 'rgba(255,255,255,.05)'; ctx.fill(); ctx.strokeStyle = ch[2] ? 'rgba(95,240,164,.55)' : 'rgba(160,150,200,.25)'; ctx.lineWidth = 1; ctx.stroke(); txt(ctx, label, cx0 + 6, py + 106, '12px Consolas, monospace', ch[2] ? '#bff7dc' : '#8f84b5', 'left'); cx0 += w + 5; if (cx0 > px + pw - 40) break; }
 
     // ---- справа сверху: уровень и цель ----
+    ctx.restore();ctx.save();ctx.translate(extra-(G2.safeRight || 0),0);
     const lvl = G2.levelDef;
     const shade=ctx.createLinearGradient(797,0,1280,0);
     shade.addColorStop(0,'#080e2200');shade.addColorStop(.32,'#080e2299');shade.addColorStop(1,'#080e22dc');
@@ -303,6 +306,7 @@
       ctx.save(); ctx.font = '15px "Segoe UI", Arial, sans-serif'; const lines = wrap(ctx, G2.objective, 440); ctx.textAlign = 'right'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#f0e9ff'; ctx.lineJoin = 'round';
       lines.slice(0, 3).forEach((ln, i) => { const y = 56 + i * 20; ctx.strokeText(ln, 1262, y); ctx.fillText(ln, 1262, y); }); ctx.restore();
     }
+    ctx.restore();ctx.translate(extra/2,0);
     // ---- индикатор тени ----
     if (lvl.hasStealth) {
       const hidden = p.hidden; const label = hidden ? 'ВЫ В ТЕНИ — ВАС НЕ ВИДНО' : 'ВАС ВИДНО — ПРЯЧЬТЕСЬ В ТЕНЬ';

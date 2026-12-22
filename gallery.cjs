@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url');
     const page=await browser.newPage({viewport:{width:1280,height:720}});
     page.on('pageerror',e=>{console.error(e);process.exitCode=1});
     page.on('console',m=>{if(m.type()==='error'){console.error(m.text());process.exitCode=1}});
-    await page.goto(pathToFileURL(process.cwd()+'/index.html').href);
+    await page.goto(pathToFileURL(process.cwd()+'/indexdev.html').href);
     await page.waitForTimeout(450);
     fs.mkdirSync('preview',{recursive:true});
     await page.screenshot({path:'preview/title.jpg',quality:92});

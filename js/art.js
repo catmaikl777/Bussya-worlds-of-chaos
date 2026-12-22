@@ -911,7 +911,7 @@
       const n = theme === 'canyon' ? 26 : 30, col = theme === 'canyon' ? 'orange' : (theme === 'temple' ? 'gold' : (theme === 'crystal' ? 'purple' : 'green'));
       for (let i = 0; i < n; i++) {
         const sx = H1(i, 1), sy = H1(i, 2), sp = 0.4 + H1(i, 3) * 0.8, ph = H1(i, 4) * 6.28;
-        let x = (sx * 1600 + Math.sin(t * sp + ph) * 60 - camX * (0.3 + sx * 0.4)) % (W + 80); if (x < 0) x += W + 80;
+        let x = (sx * (W+320) + Math.sin(t * sp + ph) * 60 - camX * (0.3 + sx * 0.4)) % (W + 80); if (x < 0) x += W + 80;
         let y = (sy * H + Math.cos(t * sp * 0.7 + ph) * 40 + (theme === 'temple' ? -t * 24 : 0) - (camY * sy * 0.3)) % H; if (y < 0) y += H;
         const a = 0.35 + 0.45 * Math.sin(t * (1.5 + sp) + ph);
         if (a > 0.12) Art.drawGlow(ctx, col, x, y, 14 + sx * 12, a * 0.8);

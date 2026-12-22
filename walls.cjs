@@ -6,7 +6,7 @@ const fs = require('node:fs');
   const page=await browser.newPage();
   page.on('pageerror',e=>{console.error(e);process.exitCode=1});
   page.on('console',m=>{if(m.type()==='error'){console.error(m.text());process.exitCode=1}});
-  await page.goto(require('node:url').pathToFileURL(process.cwd()+'/Bousya.html').href);
+  await page.goto(require('node:url').pathToFileURL(process.cwd()+'/index.html').href);
   const result=await page.evaluate(()=>{
     const {Game:g,Input:I,Art,Player}=BWC, rows=[];
     const sheet=document.createElement('canvas');sheet.width=1152;sheet.height=400;

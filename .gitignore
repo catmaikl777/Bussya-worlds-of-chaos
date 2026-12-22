@@ -8,3 +8,6 @@
 /*.out
 .env*
 Thumbs.db
+
+# Legacy local copy for players with file-based saves
+/Bousya.html

@@ -445,12 +445,34 @@
     ctx.fillStyle = 'rgba(5,3,14,' + (0.22 + 0.1 * Math.sin(t * 5)) + ')'; ctx.fillRect(0, 0, 1280, 720);
   }
 
+  // Story art is choreographed in a 1280x720 safe frame. Continue its edge
+  // colours outwards without cropping characters or duplicating the scene.
+  let edgeStrip;
+  function extendScene(ctx, margin) {
+    if (!edgeStrip) {
+      edgeStrip=document.createElement('canvas');edgeStrip.width=1;edgeStrip.height=48;
+    }
+    const brush=edgeStrip.getContext('2d');
+    ctx.save();ctx.imageSmoothingEnabled=true;
+    for (const right of [false,true]) {
+      const x=right?margin+1280:0;
+      brush.drawImage(ctx.canvas,margin+(right?1256:0),0,24,720,0,0,1,48);
+      ctx.drawImage(edgeStrip,x,0,margin,720);
+      const shade=ctx.createLinearGradient(right?x:x+margin,0,right?x+margin:x,0);
+      shade.addColorStop(0,'#0d142900');shade.addColorStop(1,'#0d142977');
+      ctx.fillStyle=shade;ctx.fillRect(x,0,margin,720);
+    }
+    ctx.restore();
+  }
   SC.draw = function (ctx, name, t, p, G) {
     SC.ctx = ctx; ctxArg = ctx;
     let fn = SC[name] || SC.ambient;
     ctx.save(); ctx.imageSmoothingEnabled = false;
+    const margin=name==='title'?0:(ctx.canvas.width-1280)/2;
+    if(margin>0) ctx.translate(margin,0);
     try { fn.call(SC, ctx, t || 0, p || {}, G); } catch (e) { console.error(name, e); ctx.fillStyle = '#0a0716'; ctx.fillRect(0, 0, 1280, 720); }
     ctx.restore();
+    if(margin>0) extendScene(ctx,margin);
   };
 
   SC.none = function (ctx) { ctx.fillStyle = '#0a0716'; ctx.fillRect(0, 0, 1280, 720); };

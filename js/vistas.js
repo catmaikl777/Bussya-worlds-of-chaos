@@ -82,9 +82,10 @@
       }
       glow(x+tilt,y-b,a*2,light+'58');spark(x+tilt,y-b,2,light);
     }
+    const offset=(w-640-depth*194)/2;
     if(depth===0){
       box(0,0,w,h,grad(0,262,p[0],p[1],p[2]));
-      const day=['forest','temple','canyon'].includes(theme),sx=theme==='void'?320:432,sy=theme==='void'?154:94;
+      const day=['forest','temple','canyon'].includes(theme),sx=offset+(theme==='void'?320:432),sy=theme==='void'?154:94;
       for(let i=0;i<(day?100:500);i++){
         const x=rand(w),y=rand(260);if(i%27===0)spark(x,y,2,'#fff9cf99');else box(x,y,1,1,'#f5f7ffc0');
       }
@@ -113,7 +114,7 @@
       return cv;
     }
     if(theme==='void'){
-      for(let i=0;i<16;i++) {const x=rand(w),y=rand(h);if(Math.abs(x-320)<166)continue;shard(x,y,4+rand(9),18+rand(42),rand(30)-15);}
+      for(let i=0;i<16;i++) {const x=rand(w),y=rand(h);if(Math.abs(x-320-offset)<166)continue;shard(x,y,4+rand(9),18+rand(42),rand(30)-15);}
       return cv;
     }
     if(depth===1){
@@ -192,16 +193,17 @@
   }
   let active,planes;
   B.Art.drawBackground=function(ctx,theme,x,y){
-    if(theme!==active){
-      planes=[0,1,2,3].map(d=>paint(theme,640+d*194,360+d*29,d));
+    const width=ctx.canvas.width, half=width/2;
+    if(theme!==active || planes[0].width!==half){
+      planes=[0,1,2,3].map(d=>paint(theme,half+d*194,360+d*29,d));
       active=theme;
     }
     const world=B.Game.world;
-    const u=B.U.clamp(x/Math.max(1,world.pw-1280),0,1);
+    const u=B.U.clamp(x/Math.max(1,world.pw-width),0,1);
     const v=B.U.clamp(y/Math.max(1,world.ph-720),0,1);
     for(const layer of planes){
-      const dx=Math.min(x*.42,(layer.width-640)*u),dy=Math.min(y*.25,(layer.height-360)*v);
-      ctx.drawImage(layer,r(dx),r(dy),640,360,0,0,1280,720);
+      const dx=Math.min(Math.max(0,x)*.42,(layer.width-half)*u),dy=Math.min(y*.25,(layer.height-360)*v);
+      ctx.drawImage(layer,r(dx),r(dy),half,360,0,0,width,720);
     }
   };
 })(window.BWC);

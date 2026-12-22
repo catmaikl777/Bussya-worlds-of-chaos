@@ -42,10 +42,18 @@
     requestAnimationFrame(loop);
   };
   function resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    const s = Math.min(w / 1280, h / 720);
-    const ox = Math.floor((w - 1280 * s) / 2), oy = Math.floor((h - 720 * s) / 2);
-    stage.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + s + ')';
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const scale = Math.min(w / CFG.VIEW_W, h / CFG.VIEW_H);
+    // Expand the canvas, not the pixels. Keep the 16:9 simulation and safe frame.
+    const width = Math.ceil(w / scale / 2) * 2;
+    if (canvas.width !== width) canvas.width = width;
+    stage.style.width = width + 'px';
+    stage.style.transform = 'translate(' + (w-width*scale)/2 + 'px,' + (h-CFG.VIEW_H*scale)/2 + 'px) scale(' + scale + ')';
+    const css = getComputedStyle(stage);
+    G.safeLeft = Math.ceil((parseFloat(css.getPropertyValue('--safe-left')) || 0) / scale);
+    G.safeRight = Math.ceil((parseFloat(css.getPropertyValue('--safe-right')) || 0) / scale);
+    stage.style.setProperty('--side-pad', Math.max(G.safeLeft,G.safeRight) + 'px');
+    stage.style.setProperty('--extra', (width-CFG.VIEW_W)/2 + 'px');
   }
   G.after = function (sec, fn) { G.timers.push({ t: sec, fn }); };
 
@@ -517,9 +525,12 @@
     const W = G.world, p = G.player, def = G.levelDef; if (!W || !p) return;
     const sh = G.shakeT > 0 ? G.shakeMag * Math.max(0, G.shakeT / 0.25) : 0;
     const sx = sh ? (Math.random() * 2 - 1) * sh : 0, sy = sh ? (Math.random() * 2 - 1) * sh : 0;
-    const camX = Math.round(G.camera.x), camY = Math.round(G.camera.y);
+    const width = ctx.canvas.width, extra = (width-CFG.VIEW_W)/2;
+    // Keep arena coordinates and collision bounds independent of aspect ratio.
+    const left = W.pw < width ? (W.pw-width)/2 : U.clamp(G.camera.x-extra,0,W.pw-width);
+    const camX = Math.round(def.isFinal ? -extra : left), camY = Math.round(G.camera.y);
     BWC.Art.drawBackground(ctx, W.theme, camX, camY);
-    BWC.Light.air(ctx, G);
+    BWC.Light.air(ctx, G, camX);
     ctx.save(); ctx.translate(-camX + sx, -camY + sy);
     W.drawStatic(ctx, camX, camY, G.time, G.vision);
     if (def.drawExtra) { try { def.drawExtra(ctx, G); } catch (e) { console.error('drawExtra', e); } }
@@ -530,10 +541,10 @@
     p.draw(ctx);
     BWC.FX.draw(ctx);
     ctx.restore();
-    BWC.Art.drawWeather(ctx, W.theme, G.time, camX, camY, 1280, 720);
-    if (G.vision) { ctx.save(); ctx.fillStyle = 'rgba(60,240,170,.05)'; ctx.fillRect(0, 0, 1280, 720); ctx.strokeStyle = 'rgba(125,240,176,.18)'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, 1264, 704); ctx.restore(); }
+    BWC.Art.drawWeather(ctx, W.theme, G.time, camX, camY, width, 720);
+    if (G.vision) { ctx.save(); ctx.fillStyle = 'rgba(60,240,170,.05)'; ctx.fillRect(0, 0, width, 720); ctx.strokeStyle = 'rgba(125,240,176,.18)'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, width-16, 704); ctx.restore(); }
     BWC.UI.drawVignette(ctx);
-    if (G.hurtFlash > 0 && !BWC.options.calm) { ctx.save(); ctx.fillStyle = 'rgba(255,40,70,' + (G.hurtFlash * 0.48).toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); ctx.restore(); }
+    if (G.hurtFlash > 0 && !BWC.options.calm) { ctx.save(); ctx.fillStyle = 'rgba(255,40,70,' + (G.hurtFlash * 0.48).toFixed(3) + ')'; ctx.fillRect(0, 0, width, 720); ctx.restore(); }
     if (G.state === 'play' || G.state === 'pause' || G.state === 'gameover' || (G.state === 'controls' && G.controlsFrom === 'pause')) BWC.UI.drawHUD(ctx, G);
     // подсказка взаимодействия на тач-устройствах
     if (BWC.Input.setInteractBtn) { const show = G.state === 'play' && (G.canSwap() || p.char !== 'mother' || (G.boss && G.boss.type === 'lion' && G.boss.phase === 3) || !!def.onInteract); BWC.Input.setInteractBtn(show); }
