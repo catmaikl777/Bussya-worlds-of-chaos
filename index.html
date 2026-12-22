@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0716">
+<title>Bousya: Worlds of Chaos</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div id="ui">
+      <!-- ТИТУЛЬНЫЙ ЭКРАН -->
+      <section id="title" class="screen hidden">
+        <div class="title-inner">
+          <div class="logo">
+            <div class="logo-main">Bousya</div>
+            <div class="logo-sub">Worlds of Chaos</div>
+            <div class="logo-ru">Миры Хаоса</div>
+          </div>
+          <nav id="title-menu" class="menu">
+            <button class="btn" id="btn-continue" data-act="continue">Продолжить</button>
+            <button class="btn" data-act="new">Новая игра</button>
+            <button class="btn" data-act="journal">Дневник Буси</button>
+            <button class="btn" data-act="controls">Управление</button>
+          </nav>
+          <div id="save-info"></div>
+          <div class="title-foot">↑ ↓ &nbsp; Выбор　 ·　 Enter &nbsp; Подтвердить</div>
+        </div>
+      </section>
+
+      <section id="replace" class="screen hidden"><div class="panel panel-mid">
+        <div class="panel-title">Начать сначала?</div><p class="stats-line">Текущий прогресс и записи дневника будут заменены.</p>
+        <div class="menu"><button class="btn" id="cancel-new">Вернуться</button><button class="btn" id="start-new">Начать заново</button></div>
+      </div></section>
+      <section id="journal" class="screen hidden"><div class="panel book">
+        <div class="book-head"><div class="panel-title">Дневник Буси</div><button class="btn btn-small" id="close-book">Назад</button></div>
+        <div class="book-body"><nav id="pages"></nav><article><div id="chapter-no"></div><h2 id="place"></h2><p id="memory"></p><div id="goal"></div></article></div>
+        <div class="book-head"><span id="totals"></span><button class="btn" id="assist"></button><button class="btn" id="calm"></button></div>
+      </div></section>
+      <div id="storage-warning" hidden>Хранилище недоступно. Прогресс останется только до закрытия страницы.</div>
+      <!-- СЮЖЕТНЫЕ СЛАЙДЫ И КАТ-СЦЕНЫ -->
+      <section id="story" class="hidden">
+        <div id="story-panel">
+          <div id="story-chapter"></div>
+          <div id="story-title"></div>
+          <div id="story-text"></div>
+        </div>
+        <div id="story-foot">
+          <span id="story-hint">Пробел / J / касание — далее</span>
+          <button id="story-skip" class="btn btn-small">Пропустить ▶▶</button>
+        </div>
+      </section>
+
+      <!-- ДИАЛОГОВАЯ ПАНЕЛЬ -->
+      <div id="dialog" class="hidden">
+        <canvas id="dialog-portrait" width="128" height="128"></canvas>
+        <div id="dialog-body">
+          <div id="dialog-name"></div>
+          <div id="dialog-text"></div>
+        </div>
+        <div id="dialog-hint">Пробел / J — далее</div>
+      </div>
+
+      <!-- ПАУЗА -->
+      <section id="pause" class="screen hidden">
+        <div class="panel panel-mid">
+          <div class="panel-title">Пауза</div>
+          <div id="pause-stats" class="stats-line"></div>
+          <div class="menu">
+            <button class="btn" id="btn-resume">Продолжить</button>
+            <button class="btn" id="pause-book">Дневник и настройки</button>
+            <button class="btn" id="btn-pause-controls">Управление</button>
+            <button class="btn" id="btn-pause-menu">В главное меню</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ЭКРАН СМЕРТИ -->
+      <section id="gameover" class="screen hidden">
+        <div class="panel panel-mid">
+          <div class="panel-title dead-title">Буся погибла</div>
+          <div id="gameover-sub" class="stats-line"></div>
+          <div class="menu">
+            <button class="btn btn-main" id="btn-respawn">Продолжить с чекпоинта</button>
+            <button class="btn" id="btn-gameover-menu">В главное меню</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- УПРАВЛЕНИЕ -->
+      <section id="controls" class="screen hidden">
+        <div class="panel panel-wide">
+          <div class="panel-title">Управление</div>
+          <div class="controls-grid">
+            <div class="ctrl-col">
+              <h4>Клавиатура</h4>
+              <ul class="keys">
+                <li><b>A / D</b> или <b>← / →</b><span>движение</span></li>
+                <li><b>W / S</b><span>вверх / вниз (полёт Котородицы)</span></li>
+                <li><b>Пробел / Z</b><span>прыжок · удерживай к стене + прыжок для подъёма</span></li>
+                <li><b>J / X</b><span>атака когтями (комбо из 3 ударов)</span></li>
+                <li><b>K / C</b><span>рывок</span></li>
+                <li><b>L</b><span>спецспособность: Вспышка / Взгляд / Луч</span></li>
+                <li><b>V / Q</b><span>Изумрудное Зрение</span></li>
+                <li><b>Tab</b><span>смена персонажа (мать / дочь)</span></li>
+                <li><b>E</b><span>взаимодействие / объятие</span></li>
+                <li><b>Esc</b><span>пауза</span></li>
+                <li><b>M</b><span>звук вкл / выкл</span></li>
+              </ul>
+            </div>
+            <div class="ctrl-col">
+              <h4>Геймпад</h4>
+              <ul class="keys">
+                <li><b>Стик / D-pad</b><span>движение</span></li>
+                <li><b>A</b><span>прыжок</span></li>
+                <li><b>X</b><span>атака</span></li>
+                <li><b>B</b><span>рывок</span></li>
+                <li><b>Y</b><span>спецспособность</span></li>
+                <li><b>LB</b><span>Изумрудное Зрение</span></li>
+                <li><b>RB</b><span>взаимодействие</span></li>
+                <li><b>Back / Select</b><span>смена персонажа</span></li>
+                <li><b>Start</b><span>пауза</span></li>
+              </ul>
+              <h4>Сенсор</h4>
+              <p class="ctrl-note">Виртуальный джойстик слева и кнопки действий справа появляются автоматически на тач-устройствах.</p>
+            </div>
+          </div>
+          <div class="panel-row">
+            <label class="toggle"><input type="checkbox" id="opt-touch"> <span>Показывать сенсорные кнопки</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-sound" checked> <span>Звук включён</span></label>
+            <button class="btn" id="btn-controls-back">Назад</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВЫХОД -->
+      <section id="exit" class="screen hidden">
+        <div class="panel panel-mid">
+          <div class="panel-title">Спасибо за игру!</div>
+          <p class="exit-text">Bousya: Worlds of Chaos — историю можно закрыть, прогресс сохранён.<br>Лев666 ещё вернётся…</p>
+          <div class="menu"><button class="btn" id="btn-exit-back">Вернуться в меню</button></div>
+        </div>
+      </section>
+
+      <div id="banner" class="hidden"><div id="banner-chapter"></div><div id="banner-title"></div></div>
+      <div id="toast" class="hidden"></div>
+      <div id="fade"></div>
+    </div>
+  </div>
+</div>
+
+<!-- СЕНСОРНОЕ УПРАВЛЕНИЕ (в координатах экрана) -->
+<div id="touch" class="hidden">
+  <div id="joy-zone">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+  </div>
+  <div id="touch-btns">
+    <button class="tbtn tbtn-small" data-t="pause" aria-label="Пауза">II</button>
+    <button class="tbtn tbtn-small" data-t="swap" aria-label="Смена персонажа">⇄</button>
+    <button class="tbtn tbtn-small" data-t="vision" aria-label="Изумрудное зрение">◉</button>
+    <button class="tbtn tbtn-mid" data-t="special" aria-label="Спецспособность">✦</button>
+    <button class="tbtn tbtn-mid" data-t="dash" aria-label="Рывок">»</button>
+    <button class="tbtn tbtn-big tbtn-jump" data-t="jump" aria-label="Прыжок">⤒</button>
+    <button class="tbtn tbtn-big tbtn-attack" data-t="attack" aria-label="Атака">✕</button>
+    <button class="tbtn tbtn-mid tbtn-interact hidden" data-t="interact" aria-label="Действие">E</button>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/art.js"></script>
+<script src="js/vistas.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/save.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/player.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/story.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/keyart.js"></script>
+<script src="js/light.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

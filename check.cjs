@@ -1,0 +1,20 @@
+const {chromium}=require('playwright'); const fs=require('fs'); const log=s=>fs.appendFileSync('test.log',String(s)+'\n');fs.writeFileSync('test.log','');
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{const p=await b.newPage({viewport:{width:1280,height:720},hasTouch:true});p.on('pageerror',e=>{log(e);process.exitCode=1});p.on('console',m=>{if(m.type()==='error'){log(m.text());process.exitCode=1}});await p.goto(require('url').pathToFileURL(process.cwd()+'/Bousya.html').href);await p.waitForTimeout(550);const shot=async name=>p.screenshot({path:name+'.png'});p.setDefaultTimeout(3500);
+const key=async k=>{await p.keyboard.press(k);await p.waitForTimeout(110)};
+const state=async s=>p.waitForFunction(s=>BWC.Game.state===s,s);
+await shot('title');await key('Enter');await state('story');await shot('story');
+await p.evaluate(()=>{for(let i=0;i<4&&BWC.UI.script;i++)BWC.UI.skipScript()});await state('play');await p.waitForTimeout(350);
+await p.waitForTimeout(3050);await shot('forest');await p.tap('[data-t=jump]');await p.waitForTimeout(80);if(!await p.evaluate(()=>BWC.Game.player.vy<0))throw Error('touch jump');await p.waitForTimeout(680);log(await p.evaluate(()=>{const g=BWC.Game;if(document.querySelector('#touch').offsetWidth===0)throw Error('touch');g.player.hurt(1,240);for(let i=0;i<30;i++)g.stepGame(1/60);if(g.player.state==='hurt')throw Error('hurt');return 'hurt recovery and touch OK'}));
+await key('Escape');await state('pause');await p.click('#pause-book');await shot('journal');await p.click('#assist');await key('Escape');await state('pause');await p.click('#btn-pause-menu');await p.click('[data-act=new]');await state('replace');await key('Escape');await state('title');await p.click('#btn-continue');await p.waitForTimeout(510);await p.evaluate(()=>{if(BWC.UI.script)BWC.UI.skipScript()});await state('play');log('resume OK');
+for(let n=1;n<=8;n++){
+log(await p.evaluate(n=>{const g=BWC.Game;g.debug.jump(n);g.debug.giveAll();for(let i=0;i<30;i++)g.stepGame(1/60);g.render(.016);if(!Number.isFinite(g.player.x+g.player.y))throw Error('position');return n+' '+g.levelDef.name+' '+g.player.state},n));}
+log(await p.evaluate(()=>{const g=BWC.Game;g.debug.jump(1);g.player.instantDeath('fall');for(let i=0;i<100&&g.state==='play';i++)g.stepGame(1/60);if(g.state!=='gameover')throw Error('death');g.restartFromCheckpoint();return 'respawn '+g.state}));log(await p.evaluate(()=>{
+const g=BWC.Game,s=BWC.Story;g.flags={};const gems=[];
+for(let i=1;i<=7;i++){
+ g.debug.jump(i);const gem=g.ents.find(e=>e.type==='emerald');
+ if(gem){g.collectEmerald(gem);gem.dead=true}else if(i===6)g.giveEmeraldAtAltar();else {const step=({3:s.L3_altar,4:s.L4_transform,7:s.L7_awake})[i];g.runScript(step());BWC.UI.skipScript()}
+ gems.push(g.countEmeralds());if(g.save.emeralds!==i)throw Error('gem '+i+' '+JSON.stringify(g.flags.taken));
+ if(i===3){for(const pl of g.world.plates)g.world.pressPlate(pl);g.stepGame(1/60);g.restartFromCheckpoint();if(!g.world.allPlatesPressed()||!g.flags.platesDone)throw Error('plate');}
+}
+g.debug.jump(8);g.stepGame(1/60);const boss=g.boss;boss.startPhase3(g);boss.spawnIllusion(g);boss.illusion.cx=g.player.cx;boss.illusion.cy=g.player.cy;g.tryInteract(g.player);BWC.UI.skipScript();if(!BWC.Save.load().completed)throw Error('ending');g.handlePending();return 'gems '+gems+' plates and ending OK';}));
+await p.setViewportSize({width:844,height:390});await p.waitForTimeout(420);await shot('mobile');await p.click('[data-act=journal]');await p.waitForTimeout(150);log(await p.evaluate(()=>{const el=document.querySelector('.book');return 'journal bottom '+el.getBoundingClientRect().bottom+' / '+innerHeight}));log(await p.evaluate(()=>{const s=BWC.Save.migrate({level:6,started:true,flags:{taken:['E:138,15']}});if(s.emeralds!==5)throw Error('migration');return 'migration OK'}));log('done')}finally{await b.close()}})().catch(e=>{log(e.stack);process.exitCode=1})

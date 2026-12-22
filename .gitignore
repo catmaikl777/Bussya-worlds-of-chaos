@@ -1,0 +1,10 @@
+/.multitool/
+/%SystemDrive%/
+/node_modules/
+/*.png
+/*.zip
+/*.log
+/*.err
+/*.out
+.env*
+Thumbs.db
