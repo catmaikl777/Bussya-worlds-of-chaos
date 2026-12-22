@@ -44,6 +44,7 @@
   function resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     const scale = Math.min(w / CFG.VIEW_W, h / CFG.VIEW_H);
+    G.phoneView = BWC.Input.isTouchDevice() && Math.min(w,h) <= 600;
     // Expand the canvas, not the pixels. Keep the 16:9 simulation and safe frame.
     const width = Math.ceil(w / scale / 2) * 2;
     if (canvas.width !== width) canvas.width = width;
@@ -75,7 +76,9 @@
 
   G.updateAmbient = function (dt) {
     G.time += dt;
-    document.getElementById('touch').classList.toggle('hidden', G.state !== 'play' || BWC.UI.scriptActive());
+    const hideTouch = G.state !== 'play' || BWC.UI.scriptActive();
+    if (hideTouch && BWC.Input.joy.active) BWC.Input.resetJoy();
+    document.getElementById('touch').classList.toggle('hidden', hideTouch);
     if (G.shakeT > 0) G.shakeT -= dt;
     if (G.hurtFlash > 0) G.hurtFlash -= dt;
     if (G.bigText.t > 0) G.bigText.t -= dt;
@@ -104,7 +107,7 @@
     G.after(0.4, () => {
       G.state = 'story'; BWC.UI.hideAllOverlays(); BWC.UI.fade(false);
       BWC.Audio.playMusic('temple', 0);
-      G.runScript(BWC.Story.prologue(), () => { G.startLevel(1, { intro: true }); });
+      G.runScript(BWC.Story.prologue(), () => { G.startLevel(BWC.Levels[0].id, { intro: true }); });
     });
   };
   G.continueGame = function () {
@@ -131,6 +134,7 @@
     const def = BWC.Levels.byId(id); if (!def) return;
     G.levelDef = def; G.levelId = id; G.levelTime = opts.respawn ? G.levelTime : opts.fromSave ? (G.save.elapsed || 0) : 0; G.deadT = 0; G.exiting = false; G.pendingFinal = false;
     G.save.level = id; G.flags = G.save.flags = G.flags || {};
+    G.interactBuffer=0;
     if (def.player === 'koto') G.save.abilities.flight = true;
     BWC.UI.hideAllOverlays(); BWC.UI.fade(false);
     G.buildLevel(opts);
@@ -153,6 +157,15 @@
       if (level === def.id && Number.isInteger(x) && Number.isInteger(y) && ['S','K'].includes(G.world.tileAt(x,y))) G.world.setTile(x,y,' ');
     }
     BWC.Ent.fromWorld(G, G.world);
+    G.actions = (def.actions || []).slice();
+    if (def.stones) G.world.specials.r.forEach((stone,i)=>{
+      G.actions.push({x:stone.x+16,y:stone.y+16,range:64,label:'Слушать камень',run(g){
+        g.whisper(def.stones[i%def.stones.length]); BWC.Audio.sfx('whisper');
+      }});
+    });
+    for(const door of G.world.doors) G.actions.push({
+      x:door.x+16,y:door.y-8,range:82,door:true,label:'Пройти в ворота',run:g=>g.tryDoor(door)
+    });
     const char = def.player || 'mother'; const cw = CFG.PLAYER[char].hitW;
     let cx, bottom, cpIdx = -1;
     if (opts && opts.cp && opts.cp.x && (opts.fromSave || opts.respawn)) { cx = opts.cp.x; bottom = opts.cp.y; cpIdx = opts.cp.idx !== undefined ? opts.cp.idx : -1; }
@@ -185,20 +198,21 @@
     G.save.best[def.id] = Math.min(G.save.best[def.id] || 1e9, G.levelTime);
     G.saveSnapshot();
     BWC.FX.ring(G.player.cx, G.player.cy, '#ffffff', 10, 160, 0.5, 6);
-    const nextId = def.id + 1;
-    const go = () => { G.exiting = false; G.startLevel(nextId >= 8 ? 8 : nextId, { intro: true }); };
+    const nextId = def.next;
+    const go = () => { G.exiting = false; G.startLevel(nextId, { intro: true }); };
     if (def.outro) {
       const st = def.outro(G);
       if (st && st.length) { G.state = 'story'; BWC.UI.fade(true); G.after(0.32, () => { BWC.UI.fade(false); G.runScript(st, go); }); return; }
     }
     go();
   };
-  G.gotoFinal = function () { G.pendingFinal = true; };
+  G.gotoFinal = function () { G.save.best[G.levelId] = G.levelTime; G.pendingFinal = true; };
   G.finishGame = function () { G.save.best[8] = G.levelTime; G.save.completed = true; G.flags.completed = true; G.saveSnapshot(); G.finishing = true; };
 
   // ================= СКРИПТЫ =================
   G.scriptBusy = function () { return BWC.UI.scriptActive(); };
   G.runScript = function (steps, onDone) {
+    G.interactBuffer=0;
     const level = G.levelId;
     BWC.UI.startScript(steps, () => {
       if (onDone) onDone();
@@ -333,7 +347,7 @@
     G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.hurtFlash = 0.36; BWC.Audio.sfx('hurt');
     if (G.train && G.train.type === 'bolts') {
       G.train.hits++;
-      if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.runScript(BWC.Story.L4_t2_fail()); }
+      if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_fail()); }
     }
   };
   G.onPlayerDeath = function (cause) { G.save.deaths++; G.saveSnapshot(); G.deadT = 0; G.shake(12); G.hitStopT = Math.max(G.hitStopT, 0.08); };
@@ -383,24 +397,27 @@
     BWC.Audio.sfx('teleport'); BWC.FX.ring(c.cx, c.cy, '#c9a8ff', 10, 90, 0.4, 5);
   };
   G.onCloneDefeated = function () { G.train = null; G.arenaLock = null; G.runScript(BWC.Story.L4_t1_done()); };
+  G.clearBolts = function () { for (const e of G.ents) if(e.kind==='projectile' && e.type==='bolt') e.dead=true; };
   G.startBoltTraining = function () {
     G.player.healFull();
+    G.player.x=39*T; G.player.y=20*T-G.player.h; G.player.vx=G.player.vy=0;
     G.train = { type: 'bolts', t: 0, dur: 11, hits: 0, maxHits: 2, cd: 0.6, snowX: 52 * T + 16, snowY: 16 * T };
     G.arenaLock = { x1: 32 * T, x2: 49 * T };
     G.objective = 'Уклоняйтесь от арбалетных стрел Снежка!';
     G.saveSnapshot();
   };
   G.startRuneTraining = function () {
+    G.player.healFull();
     const cells = G.levelDef.runeCells || [];
     for (const c of cells) if (G.world.tileAt(c[0], c[1]) === ' ') G.world.setTile(c[0], c[1], 'S');
     G.train = { type: 'runes' };
     G.objective = 'Зажгите три руны Изумрудной Вспышкой (L)!';
   };
   G.startCrystalWave = function () {
-    const s1 = new BWC.Ent.Shadow(114 * T + 3, 40 * T), s2 = new BWC.Ent.Shadow(124 * T + 3, 41 * T);
+    const s1 = new BWC.Ent.Shadow(112 * T + 3, 43 * T), s2 = new BWC.Ent.Shadow(121 * T + 3, 44 * T);
     G.ents.push(s1, s2);
     G.train = { type: 'crystal', ids: [s1.id, s2.id] };
-    G.arenaLock = { x1: 70 * T, x2: 147 * T };
+    G.arenaLock = { x1: 96 * T, x2: 134 * T };
     BWC.Audio.setIntensity(1); BWC.Audio.sfx('whisper');
     G.objective = 'Отбейте теней Техно-Кота!';
   };
@@ -419,22 +436,37 @@
         tr.cd = Math.max(0.44, 0.92 - tr.t * 0.045);
         const sx = tr.snowX - 14, sy = tr.snowY - 42, tx = p.cx + p.vx * 0.16, ty = p.cy;
         const a = Math.atan2(ty - sy, tx - sx), sp = 320 + Math.min(60, tr.t * 5);
-        BWC.Ent.spawnProjectile(G, { x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, dmg: 1, owner: 'enemy', type: 'bolt', color: 'cyan', life: 3 });
+        BWC.Ent.spawnProjectile(G, { x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, dmg: 1, owner: 'enemy', type: 'bolt', color: 'cyan', life: 3, ignoreWalls: true });
         BWC.Audio.sfx('shoot'); BWC.FX.burst(sx, sy, 'cyan', 5, 80, { r: 5, life: 0.2 });
       }
-      if (tr.t >= tr.dur) { G.train = null; G.arenaLock = null; p.healFull(); G.runScript(BWC.Story.L4_t2_done()); }
+      if (tr.t >= tr.dur) { G.train = null; G.arenaLock = null; p.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_done()); }
     } else if (tr.type === 'crystal') {
       if (G.countCrystalShadows() === 0) { G.train = null; G.arenaLock = null; BWC.Audio.setIntensity(0); G.runScript(BWC.Story.L4_transform()); }
     }
   };
 
   // ================= ВЗАИМОДЕЙСТВИЕ =================
+  // The hint, touch button and all input devices share this exact target.
+  G.actionAt = function (p) {
+    if (!p || !p.alive || G.state!=='play' || G.scriptBusy() || G.exiting || G.train) return null;
+    if (G.bossActive) {
+      const boss=G.boss;
+      if(boss.type==='lion' && boss.canHug(p))return {label:'Обнять дочь',run:g=>boss.tryHug(g)};
+      return null;
+    }
+    let nearest=null,dist=Infinity;
+    for(const a of G.actions){
+      if(a.done && G.flags[a.done])continue;
+      const d=Math.hypot(p.cx-a.x,p.cy-a.y);
+      if(d<=a.range && d<dist){nearest=a;dist=d;}
+    }
+    return nearest;
+  };
   G.tryInteract = function (p) {
-    if (BWC.UI.scriptActive() || !p.alive) return;
-    const W = G.world;
-    for (const d of W.doors) { const rc = { x: d.x - 22, y: d.y - 60, w: 76, h: 92 }; if (U.aabb(p, rc)) { G.tryDoor(d); return; } }
-    const b = G.boss; if (b && b.type === 'lion' && b.phase === 3) { if (b.tryHug(G)) return; }
-    if (G.levelDef.onInteract && G.levelDef.onInteract(G)) return;
+    const action=G.actionAt(p);
+    if(action){action.run(G);return true;}
+    if(p.alive && !G.scriptBusy()) G.whisper(G.train?'Испытание ещё идёт':G.bossActive?'Подойдите ближе':'Рядом нет действия');
+    return false;
   };
   G.tryDoor = function (d) {
     if (G.isDoorOpen(G.world, d)) {
@@ -444,7 +476,7 @@
         return;
       }
       if (G.exiting) return; BWC.Audio.sfx('door'); G.exitLevel(); }
-    else { BWC.Audio.sfx('nomana'); BWC.FX.text(d.x + 16, d.y - 72, 'Дверь запечатана…', '#ffd76a', true); }
+    else { BWC.Audio.sfx('nomana'); BWC.FX.text(d.x + 16, d.y - 72, 'Сначала выполните цель уровня', '#ffd76a', true); }
   };
   G.isDoorOpen = function (W, d) { return G.levelDef.doorOpen ? !!G.levelDef.doorOpen(G) : true; };
   G.onPlatePressed = function (pl) {
@@ -488,9 +520,13 @@
     BWC.FX.update(dt);
     if (!p.alive) { G.deadT += dt; if (G.deadT > 1.15 && G.state === 'play') G.showGameOver(); }
   };
+  // Zoom the world only. Keep the entire arena visible during locked encounters.
+  G.viewZoom = () => G.phoneView && !G.levelDef?.isFinal && !G.arenaLock ? 1.17 : 1;
   G.updateCamera = function (dt) {
     const W = G.world, p = G.player; if (!W || !p) return;
+    const zoom=G.viewZoom();
     const maxX = Math.max(0, W.pw - 1280), maxY = Math.max(0, W.ph - 720);
+    const insetX=Math.min(0,(canvas.width/zoom-1280)/2), insetY=(720/zoom-720)/2;
     let tx, ty;
     if (G.levelDef.isFinal) { tx = 0; ty = 0; }
     else {
@@ -498,10 +534,10 @@
       if (a && (a.x2 - a.x1) <= 1230) tx = (a.x1 + a.x2) / 2 - 640; else tx = p.cx + p.facing * 40 - 640;
       ty = p.cy - 360 + (p.vy > 300 ? 36 : 0);
     }
-    tx = U.clamp(tx, 0, maxX); ty = U.clamp(ty, 0, maxY);
+    tx = U.clamp(tx, insetX, maxX-insetX); ty = U.clamp(ty, insetY, maxY-insetY);
     const k = 1 - Math.exp(-7.5 * dt);
-    G.camera.x = U.clamp(G.camera.x + (tx - G.camera.x) * k, 0, maxX);
-    G.camera.y = U.clamp(G.camera.y + (ty - G.camera.y) * k, 0, maxY);
+    G.camera.x = U.clamp(G.camera.x + (tx - G.camera.x) * k, insetX, maxX-insetX);
+    G.camera.y = U.clamp(G.camera.y + (ty - G.camera.y) * k, insetY, maxY-insetY);
   };
 
   // ================= ОТРИСОВКА =================
@@ -525,16 +561,27 @@
     const W = G.world, p = G.player, def = G.levelDef; if (!W || !p) return;
     const sh = G.shakeT > 0 ? G.shakeMag * Math.max(0, G.shakeT / 0.25) : 0;
     const sx = sh ? (Math.random() * 2 - 1) * sh : 0, sy = sh ? (Math.random() * 2 - 1) * sh : 0;
-    const width = ctx.canvas.width, extra = (width-CFG.VIEW_W)/2;
-    // Keep arena coordinates and collision bounds independent of aspect ratio.
-    const left = W.pw < width ? (W.pw-width)/2 : U.clamp(G.camera.x-extra,0,W.pw-width);
-    const camX = Math.round(def.isFinal ? -extra : left), camY = Math.round(G.camera.y);
-    BWC.Art.drawBackground(ctx, W.theme, camX, camY);
-    BWC.Light.air(ctx, G, camX);
-    ctx.save(); ctx.translate(-camX + sx, -camY + sy);
-    W.drawStatic(ctx, camX, camY, G.time, G.vision);
+    const width=ctx.canvas.width, zoom=G.viewZoom();
+    const viewW=width/zoom, viewH=CFG.VIEW_H/zoom, extra=(viewW-CFG.VIEW_W)/2;
+    const left=W.pw<viewW ? (W.pw-viewW)/2 : U.clamp(G.camera.x-extra,0,W.pw-viewW);
+    const top=U.clamp(G.camera.y+(CFG.VIEW_H-viewH)/2,0,Math.max(0,W.ph-viewH));
+    const camX=Math.round(def.isFinal ? -extra : left), camY=Math.round(top);
+    BWC.Art.drawBackground(ctx,W.theme,camX,camY,viewW,viewH);
+    BWC.Light.air(ctx,G,camX);
+    ctx.save();ctx.scale(zoom,zoom);ctx.translate(-camX+sx,-camY+sy);
+    W.drawStatic(ctx,camX,camY,G.time,G.vision,viewW,viewH);
     if (def.drawExtra) { try { def.drawExtra(ctx, G); } catch (e) { console.error('drawExtra', e); } }
-    W.drawProps(ctx, G.time, camX, camY);
+    W.drawProps(ctx,G.time,camX,camY,viewW,viewH);
+    if(!G.bossActive && !G.train) for(const a of G.actions){
+      if(a.door || (a.done && G.flags[a.done]))continue;
+      if(a.beacon){
+        BWC.Art.drawGlow(ctx,'gold',a.x,a.y,44,.48);
+        ctx.drawImage(BWC.Art.SPR.rune[0],a.x-16,a.y-16);
+      }
+      const y=Math.round(a.y-(a.beacon?40:76)+Math.sin(G.time*3)*3);
+      ctx.save();ctx.translate(a.x,y);ctx.rotate(Math.PI/4);
+      ctx.fillStyle='#201633';ctx.fillRect(-7,-7,14,14);ctx.fillStyle='#ffe293';ctx.fillRect(-5,-5,10,10);ctx.restore();
+    }
     if (G.partnerChar) G.drawPartner(ctx);
     for (const e of G.ents) { if (!e.dead) { try { e.draw(ctx, G); } catch (e2) { console.error('entity draw', e.kind, e2); } } }
     BWC.Light.combat(ctx, G);
@@ -547,7 +594,7 @@
     if (G.hurtFlash > 0 && !BWC.options.calm) { ctx.save(); ctx.fillStyle = 'rgba(255,40,70,' + (G.hurtFlash * 0.48).toFixed(3) + ')'; ctx.fillRect(0, 0, width, 720); ctx.restore(); }
     if (G.state === 'play' || G.state === 'pause' || G.state === 'gameover' || (G.state === 'controls' && G.controlsFrom === 'pause')) BWC.UI.drawHUD(ctx, G);
     // подсказка взаимодействия на тач-устройствах
-    if (BWC.Input.setInteractBtn) { const show = G.state === 'play' && (G.canSwap() || p.char !== 'mother' || (G.boss && G.boss.type === 'lion' && G.boss.phase === 3) || !!def.onInteract); BWC.Input.setInteractBtn(show); }
+    BWC.Input.setInteractBtn(!!G.actionAt(p));
   };
 
   // ================= ОТЛАДКА =================

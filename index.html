@@ -129,10 +129,11 @@ button { font-family: inherit; }
 /* ---------- СЕНСОРНОЕ УПРАВЛЕНИЕ ---------- */
 #touch { position: fixed; inset: 0; z-index: 90; pointer-events: none; touch-action: none; display: none; }
 body.touch-on #touch { display: block; }
-#joy-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 72%; pointer-events: auto; touch-action: none; }
-#joy-base { position: absolute; width: 128px; height: 128px; border-radius: 50%; border: 2px solid rgba(255,226,150,.4); background: radial-gradient(circle at 50% 45%, rgba(255,226,150,.14), rgba(20,14,46,.45) 70%); box-shadow: 0 0 24px rgba(0,0,0,.4), inset 0 0 18px rgba(0,0,0,.35); display: none; transform: translate(-50%, -50%); }
-#joy-base.active { display: block; }
-#joy-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 38% 32%, #fff6c9, #ffd76a 45%, #b8741a 100%); box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+#joy-zone { position:absolute; left:max(8px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); width:43%; height:70%; pointer-events:auto; touch-action:none; --stick:clamp(100px,30vmin,136px); }
+#joy-base { position:absolute; width:var(--stick); height:var(--stick); left:calc(var(--stick) * .72); top:calc(100% - var(--stick) * .74); pointer-events:none; border-radius: 50%; border: 2px solid rgba(255,226,150,.4); background: radial-gradient(circle at 50% 45%, rgba(255,226,150,.14), rgba(20,14,46,.45) 70%); box-shadow: 0 0 24px rgba(0,0,0,.4), inset 0 0 18px rgba(0,0,0,.35); opacity:.65; transform: translate(-50%, -50%); }
+#joy-base.active { opacity:1; border-color:#9ff7db; }
+#joy-base::after { content:''; position:absolute; inset:12%; border:1px solid #fff7cf45; border-radius:50%; }
+#joy-knob { position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 38% 32%, #fff6c9, #ffd76a 45%, #b8741a 100%); box-shadow: 0 3px 10px rgba(0,0,0,.5); }
 #touch-btns { position: absolute; right: 10px; bottom: 8px; width: 300px; height: 250px; pointer-events: none; }
 .tbtn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255,226,150,.45); background: radial-gradient(circle at 40% 32%, rgba(84,62,150,.82), rgba(24,16,58,.82)); color: #ffe6a8; font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .tbtn:active, .tbtn.on { background: radial-gradient(circle at 40% 32%, rgba(140,110,230,.92), rgba(52,36,110,.92)); border-color: #fff3c4; }
@@ -147,7 +148,7 @@ body.touch-on #touch { display: block; }
 #touch-btns .tbtn-small[data-t="pause"] { right: 4px; top: 0; bottom: auto; }
 #touch-btns .tbtn-small[data-t="swap"] { right: 60px; top: 0; bottom: auto; }
 #touch-btns .tbtn-small[data-t="vision"] { right: 116px; top: 0; bottom: auto; }
-body.touch-on #joy-zone { left: 0; }
+@media (orientation:portrait) { #joy-zone { width:39%; height:42%; } #joy-base { left:50%; } }
 
 /* Лунное озеро */
 #title {background:linear-gradient(90deg,#060921fa 0%,#0d1433ee 28%,#0d1433af 40%,transparent 62%)}
@@ -188,6 +189,9 @@ body.touch-on #joy-zone { left: 0; }
 #title .title-inner { margin-left:max(var(--extra),var(--side-pad)); }
 #story.cut-mode #story-panel { max-width:1280px; align-self:center; }
 #story-foot { padding-inline:calc(22px + var(--side-pad)); }
+
+#pages {position:relative;height:414px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#71ceb9 #101932;padding:4px;grid-auto-rows:min-content}
+#pages button {min-height:46px;font-size:18px;padding:10px 12px}
 </style>
 </head>
 <body>
@@ -1576,15 +1580,15 @@ body.touch-on #joy-zone { left: 0; }
     return cv;
   }
   let active,planes;
-  B.Art.drawBackground=function(ctx,theme,x,y){
+  B.Art.drawBackground=function(ctx,theme,x,y,viewW,viewH){
     const width=ctx.canvas.width, half=width/2;
     if(theme!==active || planes[0].width!==half){
       planes=[0,1,2,3].map(d=>paint(theme,half+d*194,360+d*29,d));
       active=theme;
     }
     const world=B.Game.world;
-    const u=B.U.clamp(x/Math.max(1,world.pw-width),0,1);
-    const v=B.U.clamp(y/Math.max(1,world.ph-720),0,1);
+    const u=B.U.clamp(x/Math.max(1,world.pw-viewW),0,1);
+    const v=B.U.clamp(y/Math.max(1,world.ph-viewH),0,1);
     for(const layer of planes){
       const dx=Math.min(Math.max(0,x)*.42,(layer.width-half)*u),dy=Math.min(y*.25,(layer.height-360)*v);
       ctx.drawImage(layer,r(dx),r(dy),half,360,0,0,width,720);
@@ -2380,7 +2384,7 @@ body.touch-on #joy-zone { left: 0; }
   I.isTouchDevice = function () { return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches); };
   I.setTouchVisible = function (on) {
     document.body.classList.toggle('touch-on', !!on);
-    if (!on) { I.joy.x = 0; I.joy.y = 0; I.joy.active = false; const b = document.getElementById('joy-base'); if (b) b.classList.remove('active'); }
+    if (!on) I.resetJoy?.();
   };
   function setupTouch() {
     try { I.touchOpt = localStorage.getItem('bwc_touch_opt') || 'auto'; } catch (e) { I.touchOpt = 'auto'; }
@@ -2388,21 +2392,40 @@ body.touch-on #joy-zone { left: 0; }
     apply(); I.applyTouchOpt = apply;
     const zone = document.getElementById('joy-zone'), base = document.getElementById('joy-base'), knob = document.getElementById('joy-knob');
     if (!zone) return;
-    let joyId = null, ox = 0, oy = 0; const R = 44;
-    const setJoy = (e) => {
-      let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > R) { dx = dx / d * R; dy = dy / d * R; }
-      knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
-      const nx = dx / R, ny = dy / R; I.joy.x = Math.abs(nx) > 0.22 ? nx : 0; I.joy.y = Math.abs(ny) > 0.22 ? ny : 0; I.joy.active = true;
+    let joyId = null, ox = 0, oy = 0, radius = 40;
+    const clamp = (value,min,max) => Math.max(min, Math.min(value,max));
+    function setJoy(e) {
+      const x=e.clientX-ox, y=e.clientY-oy, length=Math.max(radius,Math.hypot(x,y));
+      const nx=x/length, ny=y/length;
+      knob.style.transform='translate(-50%, -50%) translate('+nx*radius+'px,'+ny*radius+'px)';
+      I.joy.x=Math.abs(nx)>.22?nx:0; I.joy.y=Math.abs(ny)>.22?ny:0;
+    }
+    I.resetJoy = () => {
+      if (joyId!==null && zone.hasPointerCapture(joyId)) zone.releasePointerCapture(joyId);
+      joyId=null; I.joy.x=I.joy.y=0; I.joy.active=false;
+      base.classList.remove('active');base.style.left='';base.style.top='';knob.style.transform='';
     };
-    zone.addEventListener('pointerdown', e => {
-      if (joyId !== null) return; e.preventDefault(); joyId = e.pointerId; ox = e.clientX; oy = e.clientY;
-      base.style.left = ox + 'px'; base.style.top = oy + 'px'; base.classList.add('active'); try { zone.setPointerCapture(e.pointerId); } catch (err) { }
-      if (I.touchOpt === 'auto') I.setTouchVisible(true); if (BWC.Audio) BWC.Audio.unlock(); setJoy(e);
+    zone.addEventListener('pointerdown', e=>{
+      if(joyId!==null)return;
+      e.preventDefault();joyId=e.pointerId;
+      const area=zone.getBoundingClientRect(), stick=base.getBoundingClientRect();
+      const half=stick.width/2, cx=stick.left+half, cy=stick.top+half;
+      radius=half*.56;
+      // Use the visible stick when touched directly, otherwise float to the finger.
+      const anchored=Math.hypot(e.clientX-cx,e.clientY-cy)<=half;
+      ox=anchored?cx:e.clientX;oy=anchored?cy:e.clientY;
+      // Only the artwork is clamped. An edge touch must not move the player by itself.
+      base.style.left=clamp(ox-area.left,half,area.width-half)+'px';
+      base.style.top=clamp(oy-area.top,half,area.height-half)+'px';
+      base.classList.add('active');I.joy.active=true;
+      zone.setPointerCapture(joyId);BWC.Audio?.unlock();setJoy(e);
     });
-    zone.addEventListener('pointermove', e => { if (e.pointerId !== joyId) return; e.preventDefault(); setJoy(e); });
-    const endJoy = e => { if (e.pointerId !== joyId) return; joyId = null; I.joy.x = 0; I.joy.y = 0; I.joy.active = false; base.classList.remove('active'); knob.style.transform = 'translate(-50%, -50%)'; };
-    zone.addEventListener('pointerup', endJoy); zone.addEventListener('pointercancel', endJoy); zone.addEventListener('lostpointercapture', endJoy);
-    window.addEventListener('blur', () => { joyId = null; base.classList.remove('active'); });
+    zone.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e);});
+    for(const event of ['pointerup','pointercancel','lostpointercapture']){
+      zone.addEventListener(event,e=>{if(e.pointerId===joyId)I.resetJoy();});
+    }
+    window.addEventListener('blur',I.resetJoy);
+    window.addEventListener('resize',I.resetJoy);
 
     document.querySelectorAll('#touch-btns .tbtn').forEach(btn => {
       const act = btn.getAttribute('data-t');
@@ -2430,7 +2453,7 @@ body.touch-on #joy-zone { left: 0; }
 
   S.defaults = function () {
     return {
-      v: 1, progressRevision: 1, started: false, level: 1, flags: {},
+      v: 1, progressRevision: 2, started: false, level: BWC.Levels[0].id, flags: {},
       cp: { x: 0, y: 0, idx: 0 },
       abilities: { vision: false, doubleJump: false, flash: false, emeraldDash: false, gaze: false, swap: false, flight: false },
       emeralds: 0, deaths: 0, completed: false, transformed: false, best: {}, playTime: 0, unlockedChapters: []
@@ -2446,7 +2469,8 @@ body.touch-on #joy-zone { left: 0; }
     out.abilities = Object.assign(S.defaults().abilities, s.abilities || {});
     out.flags = (s.flags && typeof s.flags === 'object') ? s.flags : {};
     out.cp = Object.assign({ x: 0, y: 0, idx: 0 }, s.cp || {});
-    out.level = Math.max(1, Math.min(8, parseInt(out.level, 10) || 1));
+    const id = Number(s.level);
+    out.level = BWC.Levels.byId(id) ? id : BWC.Levels[0].id;
     out.emeralds = Math.max(0, Math.min(7, parseInt(out.emeralds, 10) || 0));
     out.deaths = parseInt(out.deaths, 10) || 0;
     out.best = (s.best && typeof s.best === 'object') ? s.best : {};
@@ -2462,7 +2486,22 @@ body.touch-on #joy-zone { left: 0; }
       f.cps = out.cp.idx >= 0 && out.cp.x ? [out.level + ':' + out.cp.idx] : [];
       if (Array.isArray(f.broken)) f.broken = f.broken.map(k => out.level + ',' + k);
     }
-    out.progressRevision = 1;
+    if (!(s.progressRevision >= 2)) {
+      // Old maps 4 and 5 were split. Never spawn inside their former terrain.
+      const old=out.level;
+      if(old===1 && !f.ugolMet && !f.beastDead) out.level=9;
+      if(old===1 && f.ugolMet && !f.beastDead && out.cp.idx<0) out.level=10;
+      if(old===4) {
+        out.level=f.crystalDone || f.romance ? 4 : f.echoDead ? 15 : f.t1&&f.t2&&f.t3 ? 14 : 13;
+      }
+      if(old===5 && !f.shamanMet && !f.murkaDead)out.level=17;
+      if(old!==out.level || old===4 || old===5){
+        out.cp={x:0,y:0,idx:-1};out.elapsed=0;
+        f.cps=(Array.isArray(f.cps)?f.cps:[]).filter(k=>!String(k).startsWith(old+':'));
+        f.broken=(Array.isArray(f.broken)?f.broken:[]).filter(k=>!String(k).startsWith(old+','));
+      }
+    }
+    out.progressRevision = 2;
     out.emeralds = Math.min(7, f.taken.filter(k => k.startsWith('E:')).length);
     out.completed = !!out.completed; out.transformed = !!out.transformed; out.started = !!out.started;
     return out;
@@ -2638,15 +2677,15 @@ body.touch-on #joy-zone { left: 0; }
       }
       this.chunks.set(key, cv); return cv;
     }
-    drawStatic(ctx, camX, camY, time, vision) {
-      const c0x = Math.floor(camX / CS), c1x = Math.floor((camX + ctx.canvas.width) / CS), c0y = Math.floor(camY / CS), c1y = Math.floor((camY + 720) / CS);
+    drawStatic(ctx, camX, camY, time, vision, viewW, viewH) {
+      const c0x = Math.floor(camX / CS), c1x = Math.floor((camX + viewW) / CS), c0y = Math.floor(camY / CS), c1y = Math.floor((camY + viewH) / CS);
       for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
         if (cx < 0 || cy < 0 || cx * CS >= this.pw || cy * CS >= this.ph) continue;
         ctx.drawImage(this.getChunk(cx, cy), cx * CS, cy * CS);
       }
       // скрытые платформы
-      const tx0 = Math.max(0, Math.floor(camX / T) - 1), tx1 = Math.min(this.w - 1, Math.floor((camX + ctx.canvas.width) / T) + 1);
-      const ty0 = Math.max(0, Math.floor(camY / T) - 1), ty1 = Math.min(this.h - 1, Math.floor((camY + 720) / T) + 1);
+      const tx0 = Math.max(0, Math.floor(camX / T) - 1), tx1 = Math.min(this.w - 1, Math.floor((camX + viewW) / T) + 1);
+      const ty0 = Math.max(0, Math.floor(camY / T) - 1), ty1 = Math.min(this.h - 1, Math.floor((camY + viewH) / T) + 1);
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
         const ch = this.grid[ty][tx];
         if (ch === '#' && ty > 0 && this.def.map[ty-1][tx] === ' ') BWC.Light.verge(ctx,this.theme,tx,ty,time);
@@ -2663,10 +2702,10 @@ body.touch-on #joy-zone { left: 0; }
       ctx.restore();
     }
     _rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-    drawProps(ctx, time, camX, camY) {
+    drawProps(ctx, time, camX, camY, viewW, viewH) {
       const A = BWC.Art;
       for (const p of this.props) {
-        if (p.x < camX - 80 || p.x > camX + ctx.canvas.width + 80 || p.y < camY - 80 || p.y > camY + 800) continue;
+        if (p.x < camX - 80 || p.x > camX + viewW + 80 || p.y < camY - 80 || p.y > camY + viewH + 80) continue;
         const cx = p.x + 16, cy = p.y + 14, fl = Math.sin(time * 9 + p.tx * 1.7) * 2;
         // чаша-жаровня / фонарь
         const col = this.theme === 'night' ? '#ffc857' : (this.theme === 'tech' ? '#3ff2ff' : (this.theme === 'void' ? '#ff4d6a' : (this.theme === 'crystal' ? '#c9a8ff' : (this.theme === 'valley' ? '#5fe0ff' : '#ffb347'))));
@@ -2838,7 +2877,7 @@ body.touch-on #joy-zone { left: 0; }
         this.lungeCd -= dt;
         if (p.alive) {
           const dx = p.cx - this.cx, dy = p.y + p.h - (this.y + this.h);
-          this.dir = dx > 0 ? 1 : -1;
+          if (Math.abs(dx) > 10) this.dir = Math.sign(dx);
           if (Math.abs(dx) > 70) this.vx = U.approach(this.vx, this.dir * 118, 700 * dt);
           if (this.lungeCd <= 0 && Math.abs(dx) < 170 && Math.abs(dy) < 60) { this.lungeCd = Math.max(0.9, 1.5 - (this.maxHp - this.hp) * 0.05); this.lungeT = 0.28; BWC.Audio.sfx('dash'); }
         }
@@ -3095,9 +3134,15 @@ body.touch-on #joy-zone { left: 0; }
       if (I.pressed('vision') && this.hasVision()) G.toggleVision();
       if (I.pressed('swap') && G.canSwap()) G.swapCharacter();
       if (I.pressed('special') && this.state !== 'hurt') this.trySpecial(fly);
-      if (I.pressed('interact')) {
-        G.tryInteract(this);
-        if (G.player !== this || G.state !== 'play' || G.scriptBusy()) return;
+      // Accept a tap just before reaching an action. Never carry a tap into a new map.
+      if (I.pressed('interact')) G.interactBuffer = .14;
+      if (G.interactBuffer > 0) {
+        G.interactBuffer = Math.max(0, G.interactBuffer-dt);
+        if (G.actionAt(this) || !G.interactBuffer) {
+          G.interactBuffer=0;
+          G.tryInteract(this);
+          if (G.player !== this || G.state !== 'play' || G.scriptBusy()) return;
+        }
       }
 
       // ===== РЫВОК =====
@@ -3409,8 +3454,13 @@ body.touch-on #joy-zone { left: 0; }
       if (this.hp <= 0) { this.hp = 0; this.startDeath(G); } else this.onHpChange(G);
       return true;
     }
+    // Keep the last facing when centres overlap. Only call between attacks.
+    face(p) {
+      const dx = p.cx - this.cx;
+      if (Math.abs(dx) > 10) this.facing = Math.sign(dx);
+    }
     onHpChange(G) { }
-    startDeath(G) { if (this.state === 'dying') return; this.setState('dying'); this.invuln = true; this.vx = 0; BWC.Audio.sfx('bossDown'); G.shake(16); G.hitStop(0.12); }
+    startDeath(G) { if (this.state === 'dying') return; this.setState('dying'); this.invuln = true; this.contactDmg = 0; this.vx = 0; BWC.Audio.sfx('bossDown'); G.shake(16); G.hitStop(0.12); }
     die(G) { if (this.dead) return; this.dead = true; BWC.FX.burst(this.cx, this.cy, this.fxColor, 40, 340, { r: 11, life: 0.8 }); BWC.FX.ring(this.cx, this.cy, '#ffffff', 20, 220, 0.6, 8); G.shake(18); G.onBossDefeated(this); }
     clampArena(m) { if (!this.arena) return; this.x = U.clamp(this.x, this.arena.x1 + m, this.arena.x2 - this.w - m); }
     drawFlashCtx(ctx, spr, dx, dy, flip) { if (this.flashT > 0) { ctx.save(); ctx.globalAlpha = 0.85; if (flip) { ctx.translate(dx + spr.width, dy); ctx.scale(-1, 1); ctx.drawImage(BWC.Art.whiteOf(spr), 0, 0); } else ctx.drawImage(BWC.Art.whiteOf(spr), dx, dy); ctx.restore(); } }
@@ -3418,7 +3468,7 @@ body.touch-on #joy-zone { left: 0; }
 
   // ================= 1. ЗЕЛЁНОЕ ЧУДИЩЕ =================
   class BeastBoss extends Boss {
-    constructor(x, feetY) { super('beast', x - 29, feetY - 74); this.dir = 1; this.targetX = x; this.tele = 0; this.teleType = ''; this.attackCount = 0; this.fxColor = 'green'; }
+    constructor(x, feetY) { super('beast', x - 29, feetY - 74); this.dir = this.facing; this.targetX = x; this.tele = 0; this.teleType = ''; this.attackCount = 0; this.fxColor = 'green'; }
     enraged() { return this.hp <= this.maxHp * 0.5; }
     update(dt, G) {
       this.tick(dt); const p = G.player, W = G.world, A_ = this.arena;
@@ -3428,20 +3478,24 @@ body.touch-on #joy-zone { left: 0; }
         if (this.stateT > 1.3) { this.die(G); } return;
       }
       this.contactDmg = 0;
-      const dx = p.cx - this.cx; this.dir = dx >= 0 ? 1 : -1; this.facing = this.dir;
       if (this.state === 'idle') {
+        // Commit to the direction shown by the warning, even when hit mid-charge.
+        this.face(p);
+        this.dir = this.facing;
         this.vx = U.approach(this.vx, 0, 1400 * dt); this.vy = Math.min(820, this.vy + 1750 * dt); W.moveBody(this, dt, false, { noWallCheck: true }); this.clampArena(10);
         if (this.stateT > (this.enraged() ? 0.42 : 0.68)) {
           this.attackCount++;
-          const dist = Math.abs(dx);
+          const dist = Math.abs(p.cx - this.cx);
           if (dist < 120 && this.attackCount % 3 === 0) this.beginTele('swipe', 0.32);
-          else if (this.attackCount % 2 === 1) this.beginTele('jump', 0.36);
+          else if (this.attackCount % 2 === 1) {
+            this.targetX = U.clamp(p.cx, A_.x1 + 70, A_.x2 - 70);
+            this.beginTele('jump', 0.36);
+          }
           else this.beginTele('charge', this.enraged() ? 0.42 : 0.55);
         }
       } else if (this.state === 'tele') {
         this.vx = 0; this.vy = Math.min(820, this.vy + 1750 * dt); W.moveBody(this, dt, false, { noWallCheck: true });
-        if (this.teleType === 'jump') this.targetX = U.clamp(p.cx, A_.x1 + 70, A_.x2 - 70);
-        if (this.stateT >= this.tele) this.launch(G, p);
+        if (this.stateT >= this.tele) this.launch();
       } else if (this.state === 'charge') {
         this.contactDmg = 1; this.vx = this.dir * (this.enraged() ? 420 : 350); this.vy = Math.min(820, this.vy + 1750 * dt);
         W.moveBody(this, dt, false, { noWallCheck: true });
@@ -3472,8 +3526,7 @@ body.touch-on #joy-zone { left: 0; }
       }
     }
     beginTele(type, time) { this.teleType = type; this.tele = time; this.setState('tele'); this.didHit = false; }
-    launch(G, p) {
-      const A_ = this.arena;
+    launch() {
       if (this.teleType === 'jump') {
         this.setState('jump'); const g = 1900, tFly = 0.72; this.vy = -g * tFly / 2; this.vx = (this.targetX - this.cx) / tFly;
       } else if (this.teleType === 'charge') { this.setState('charge'); this.vx = this.dir * 350; }
@@ -3587,7 +3640,7 @@ body.touch-on #joy-zone { left: 0; }
         this.fade = Math.min(1, this.fade + dt * 5); this.face(p);
         if (this.stateT >= 0.26) { this.setState('cast'); this.nextAct = this.pattern % 2 === 0 ? 'claw' : 'fan'; this.pattern++; }
       } else if (this.state === 'cast') {
-        this.face(p); const tele = this.phase >= 3 ? 0.34 : 0.46;
+        const tele = this.phase >= 3 ? 0.34 : 0.46;
         if (this.stateT >= tele && !this.didHit) {
           this.didHit = true;
           if (this.nextAct === 'claw') this.doClaw(G, p); else this.doFan(G, p);
@@ -3606,7 +3659,6 @@ body.touch-on #joy-zone { left: 0; }
       this.x = nx - this.w / 2; this.y = this.groundY - this.h; this.invuln = false; this.fade = 0;
       BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 8, 60, 0.3, 4);
     }
-    face(p) { this.facing = p.cx >= this.cx ? 1 : -1; }
     doClaw(G, p) {
       BWC.Audio.sfx('attack'); const n = this.phase >= 3 ? 3 : (this.phase >= 2 ? 2 : 1);
       const xs = [p.cx]; if (n >= 2) xs.push(p.cx + (p.cx < (this.arena.x1 + this.arena.x2) / 2 ? 1 : -1) * 150); if (n >= 3) xs.push(p.cx - (p.cx < (this.arena.x1 + this.arena.x2) / 2 ? 1 : -1) * 150);
@@ -3730,9 +3782,13 @@ body.touch-on #joy-zone { left: 0; }
         }
       }
     }
+    canHug(p) {
+      const il=this.illusion;
+      return this.phase===3 && il && il.alive && Math.hypot(p.cx-il.cx,p.cy-il.cy)<=100;
+    }
     tryHug(G) {
       const il = this.illusion; if (this.phase !== 3 || !il || !il.alive) return false;
-      const p = G.player; if (Math.hypot(p.cx - il.cx, p.cy - il.cy) < 92) {
+      if (this.canHug(G.player)) {
         il.alive = false; this.illusion = null; this.invuln = true; G.onLionHug(); return true;
       }
       return false;
@@ -3762,7 +3818,7 @@ body.touch-on #joy-zone { left: 0; }
         const arr = A2.SPR.daughter.idle; const s = arr[Math.floor(il.t * 1.5) % 2];
         ctx.drawImage(s, Math.round(il.cx - 34), Math.round(il.cy - 34 + Math.sin(il.t * 2.4) * 5), 68, 68);
         ctx.restore();
-        const p = G.player, near = Math.hypot(p.cx - il.cx, p.cy - il.cy) < 100;
+        const near = this.canHug(G.player);
         ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.9)'; ctx.fillStyle = near ? '#9dffd0' : '#f3ecff';
         const msg = near ? 'E — обнять' : 'Это она…'; ctx.strokeText(msg, il.cx, il.cy - 46); ctx.fillText(msg, il.cx, il.cy - 46); ctx.restore();
       }
@@ -3830,10 +3886,19 @@ body.touch-on #joy-zone { left: 0; }
       ['ugol', 'Я знал тебя и твоё имя. Буся, ты не просто кошка — ты положишь начало великому противостоянию против него! Чем же оно кончится, не знает никто. Или почти никто…'],
       ['mother', 'Подожди, ты разве знаешь, кто такой Лев666?'],
       ['ugol', 'Видишь ли, я первый и единственный кот из другого мира людей, который прорвал границу миров и попал в пустоту. Он искал хоть кого-то, кто будет его слугой. Но я не повёлся!'],
-      ['ugol', 'Запомни одно: Лев666 рано или поздно пробьётся в этот мир. Остановить его можно, лишь собрав семь Изумрудов Кош-Хаоса. Они разбросаны по всей планете. Удачи!'],
+      ['ugol', 'Запомни одно: Лев666 рано или поздно пробьётся в этот мир. Остановить его можно, лишь собрав семь Изумрудов Кош-Хаоса. Они разбросаны по всей планете. На перевале тебя встретит кот из лесного дозора. Удачи!'],
       ['narr', 'Мастер Уголёк — старый чёрный кот, хранитель тайн мироздания — пошёл вниз по склону и вскоре скрылся среди деревьев.']
     ]),
     act(G => { G.flags.ugolMet = true; G.updateObjective(); })
+  ];
+  S.meetSnow = () => [
+    d([
+      ['snow','Тише! Ещё шаг — и тебя услышат на другом склоне.'],
+      ['mother','Уголёк сказал, что у перевала меня встретит страж. А ты почему прячешься?'],
+      ['snow','Я Снежок, командир дозора. Нас было четверо. Чудище загнало остальных за ворота.'],
+      ['mother','Тогда пойдём за ними. Только не называй меня Белая. Меня зовут Буся.'],
+      ['snow','Хорошо, Буся. Когда зверь бросится, отпрыгни. Бей, пока он оглушён.']
+    ]),act(G=>{G.flags.snowMet=true;})
   ];
   S.L1_bossIntro = () => [
     d([
@@ -3848,7 +3913,7 @@ body.touch-on #joy-zone { left: 0; }
       ['snow', 'Таким тварям в нашем мире не место.'],
       ['snow', 'Ты проснулась, Белая. Лев666 уже почуял твой свет.'],
       ['mother', 'Я не собираюсь ждать, пока Лев найдёт дорогу.'],
-      ['snow', 'Я — Снежок, командир стражи Изумрудного леса. Уголёк предупредил нас о твоём появлении.'],
+      ['snow', 'Я слышу дозорных! За воротами. Все трое живы.'],
       ['snow', 'Первый изумруд — за тропой, у древних врат. Но помни: гоблины — не единственные твари, что рыщут в этих лесах.']
     ]),
     act(G => { G.flags.beastDead = true; G.updateObjective(); })
@@ -3927,10 +3992,10 @@ body.touch-on #joy-zone { left: 0; }
 
   // ============ УРОВЕНЬ 4. ДОМ-КРЕПОСТЬ И ХРУСТАЛЬНЫЙ ЗАЛ ============
   S.L4_intro = () => [
-    s('Глава 5', 'Дом-Крепость Снежка', [
-      'Три тренировки ждут Бусю в доме-крепости на утёсе: бой с тенью в магическом зеркале, уклонение от арбалетных стрел и пробуждение тайной магии в подземном зале с рунами.',
-      'Бой с тенью — у зеркала. Ловля стрел — на площадке. Тайная магия — в подземном зале с рунами. Говори со Снежком (E), когда всё будет готово.'
-    ], 'canyon')
+    s('Глава 5', 'Алтарь Снежка', [
+      ['snow','Видишь своё отражение? Оно знает все твои движения. Начни с него.'],
+      ['snow','Потом приходи на помост — проверим, как ты уворачиваешься. А за помостом я покажу тебе руны.']
+    ], 'temple')
   ];
   S.L4_t1_start = () => [
     d([
@@ -3956,7 +4021,7 @@ body.touch-on #joy-zone { left: 0; }
   ];
   S.L4_t3_start = () => [
     d([
-      ['snow', 'Ночью в подземном зале со светящимися рунами я положу лапу тебе на лоб…'],
+      ['snow', 'Встань в круг у алтаря. Закрой глаза. Я положу лапу тебе на лоб…'],
       ['snow', 'Ты не просто кошка. В тебе есть сила… но ты боишься её. Почувствуй, как внутри загорается изумрудный огонь.'],
       ['narr', 'Снежок коснулся её лба — и внутри вспыхнул изумрудный огонь.'],
       ['snow', 'А теперь зажги три древние руны Изумрудной Вспышкой (L). Покажи, что огонь тебя слушается!']
@@ -3969,7 +4034,7 @@ body.touch-on #joy-zone { left: 0; }
   ];
   S.L4_echo = () => [
     c('cliff_dusk', 'Глава 5 · Эхо Льва666', [
-      'Однажды во время тренировки земля задрожала, и из леса вырвался чёрный вихрь, принявший форму гигантской львиной лапы.',
+      'Три огня на алтаре погасли. Когда Буся вернулась во двор крепости, земля задрожала, и из леса вырвался чёрный вихрь, принявший форму гигантской львиной лапы.',
       ['snow', 'Это не он… Это лишь его тень!'],
       'Буся инстинктивно прыгнула вперёд, выпустив когти.'
     ]),
@@ -4061,7 +4126,7 @@ body.touch-on #joy-zone { left: 0; }
       'В момент рождения все изумруды вспыхнули, и на секунду над котёнком появилась проекция её взрослого облика с крыльями.',
       ['shaman', 'Она уже выбрала имя…'],
       'На полу углями проступили буквы: «БУСЯ».',
-      ['snow', 'Две Бус в одном мире… Лев666 не оставит это без внимания.'],
+      ['snow', 'Две Буси в одном мире… Лев666 не оставит это без внимания.'],
       'Полупрозрачная мать не могла обнять дочь — её лапы проходили сквозь, оставляя лишь тёплое сияние.'
     ]),
     act(G => { G.flags.born = true; G.updateObjective(); })
@@ -4178,7 +4243,7 @@ body.touch-on #joy-zone { left: 0; }
     return [
       s('Глава 9', 'Святилище Первого Кода', [
         'В Техно-Коте Мастер Уголёк стал наставником дочери, а Мурз помогает по голограмме.',
-        'Дочь проходит уровни: технологические платформы, головоломки с порталами, магия взгляда. Печати снимаются вспышкой матери, коды взламываются взглядом дочери.',
+        'Сеть глушит сигнал. Найди Уголька, взломай три шлюза и отправь маме координаты портала.',
         'Tab — смена персонажа. Мать присоединится, как только найдёт нестабильный портал.'
       ], 'tech')
     ];
@@ -4295,7 +4360,7 @@ body.touch-on #joy-zone { left: 0; }
     'Музыка и звук — синтез Web Audio API',
     'Движок — чистый HTML5 / CSS3 / JavaScript',
     '',
-    '7 уровней · 4 босса · 7 Изумрудов Кош-Хаоса',
+    '19 уровней · 4 босса · 7 Изумрудов Кош-Хаоса',
     '',
     'Спасибо за игру!',
     '',
@@ -4324,7 +4389,15 @@ body.touch-on #joy-zone { left: 0; }
     };
     return b;
   }
-  const near = (p, x, y, r) => Math.hypot(p.cx - x, p.cy - y) < (r || 64);
+  // Coordinates for actions use tile centres on X and surface height on Y.
+  const point = (x,y,label,run,done,range=96) => ({ x:x*T+16, y:y*T-24, label, run, done, range });
+  function actor(ctx,G,name,x,y) {
+    const frames=BWC.Art.SPR[name].idle;
+    ctx.save();ctx.translate(x*T+16,y*T);if(G.player.cx<x*T+16)ctx.scale(-1,1);
+    ctx.drawImage(frames[G.time%4<.15?1:0],-32,-62,64,64);ctx.restore();
+  }
+  // Numeric IDs remain stable for saves; the route defines display order.
+  const route = [9,10,1,11,2,12,3,13,14,15,16,4,17,5,18,6,19,7,8];
 
   // ============================================================
   // УРОВЕНЬ 1. ЛЕС ЛУТТИАНЫ
@@ -4360,27 +4433,27 @@ body.touch-on #joy-zone { left: 0; }
     b.put(145, 17, 'D');
     b.put(134, 17, 'B'); b.put(108, 17, 'B'); b.put(2, 17, 'B');
     LEVELS.push({
-      id: 1, name: 'Лес Луттианы', chapter: 'Глава 2', theme: 'forest', music: 'forest',
+      id: 1, name: 'Логово Чудища', chapter: 'Глава 2', theme: 'forest', music: 'forest',
       w: b.w, h: b.h, map: b.build(), player: 'mother', start: { x: 3 * T + 5, y: 18 * T },
-      intro: () => S.L1_intro(), outro: () => S.L1_outro(),
+      outro: () => S.L1_outro(),
       hints: [
         { x1: 0, x2: 1350, text: 'A/D — идти · Пробел — прыжок · J — атака · K — рывок' },
         { x1: 1350, x2: 1500, text: 'Зажми направление к стене и прыжок — Буся вскарабкается сама' },
         { x1: 1500, x2: 2250, text: 'Чтобы оттолкнуться, отпусти направление к стене и нажми прыжок' },
-        { x1: 2250, x2: 3250, text: 'E — взаимодействие · V — Изумрудное Зрение · L — спецспособность' },
+        { x1: 2250, x2: 3250, text: 'Подойдите к краю обрыва и спуститесь к логову' },
         { x1: 3250, x2: 4260, text: 'Зелёное Чудище уязвимо, когда оглушено после рывка или прыжка!' }
       ],
       battleMusic: 'forest',
-      objective(G) { const f = G.flags, t = f.taken || []; if (!f.ugolMet) return 'Поговорите с Мастером Угольком (идите вправо)'; if (!f.beastDead) return 'Идите через лес к логову Зелёного Чудища'; if (!t.includes('E:138,15')) return 'Возьмите Изумруд за ареной'; return 'Войдите в дверь (E)'; },
+      objective(G) { const f = G.flags, t = f.taken || []; if (!f.beastDead) return 'Идите через лес к логову Зелёного Чудища'; if (!t.includes('E:138,15')) return 'Возьмите Изумруд за ареной'; return 'Войдите в дверь (E)'; },
       bossSpawn: { x: 118 * T, y: 18 * T }, bossArena: { x1: 104 * T, x2: 133 * T, y1: 8 * T, y2: 18 * T },
       doorOpen(G) { return !!G.flags.beastDead; },
       tick(G, dt) {
         const p = G.player, f = G.flags;
-        if (!f.ugolMet && !G.scriptBusy() && p.cx > 6 * T && p.cx < 9 * T) G.runScript(S.L1_ugol());
+
         if (!f.beastDead && !G.bossActive && !G.scriptBusy() && p.cx > 105.5 * T && p.cx < 133 * T && p.y > 8 * T) G.runScript(S.L1_bossIntro());
       },
       onBossDefeated(G, boss) { if (boss.type === 'beast' && !G.flags.beastDead) G.runScript(S.L1_bossAfter()); },
-      onInteract(G) { return false; },
+
       drawExtra(ctx, G) {
         const t = G.time;
         // указатель-стрелка у двери
@@ -4443,38 +4516,36 @@ body.touch-on #joy-zone { left: 0; }
       ],
       doorOpen(G) { return !!G.flags.l2Sphere; },
       objective(G) { const f = G.flags, t = f.taken || []; if (!f.l2Sphere) return 'Поднимитесь на вершину ущелья к сфере выбора'; if (!t.includes('E:14,16')) return 'Возьмите Изумруд на вершине'; return 'Войдите в дверь (E)'; },
-      onLoad(G) { this._em = false; },
+      onLoad(G) { this._em = false; if(G.flags.l2Sphere)G.flags.forceTried=true; },
       tick(G, dt) {
         const p = G.player, f = G.flags;
         if (f.l2Sphere && !this._em && !(f.taken || []).includes('E:14,16')) {
           if (!G.ents.some(e => e.kind === 'pickup' && e.type === 'emerald' && !e.dead)) { this._em = true; const gem = new BWC.Ent.Pickup('emerald', 14 * T + 3, 16 * T + 3); gem.key = 'E:14,16'; G.ents.push(gem); }
         }
       },
-      onInteract(G) {
-        const p = G.player, f = G.flags; if (f.l2Sphere || G.scriptBusy()) return false;
-        // сферы в верхней камере: золотая (6,15) и зелёная (12,15) — по центру между ними
-        if (p.y < 18 * T && near(p, 6 * T + 16, 15 * T + 36, 56)) { G.runScript(S.L2_force()); return true; }
-        if (p.y < 18 * T && near(p, 12 * T + 16, 15 * T + 36, 56)) { G.runScript(S.L2_vision()); return true; }
-        return false;
-      },
+      actions: [
+        point(6,18,'Коснуться сферы силы',G=>G.runScript(S.L2_force(),()=>{G.flags.forceTried=true;}),'forceTried',93),
+        point(12,18,'Выбрать зрение',G=>G.runScript(S.L2_vision(),()=>{G.flags.forceTried=true;}),'l2Sphere',93)
+      ],
       drawExtra(ctx, G) {
         const t = G.time, f = G.flags;
         if (f.l2Sphere || G.player.y > 20 * T) return;
         // парящие сферы
         const sy = Math.sin(t * 2) * 5;
+        ctx.save();if(f.forceTried)ctx.globalAlpha=.18;
         // золотая — сила
         BWC.Art.drawGlow(ctx, 'gold', 6 * T - 16, 14 * T - 12 + sy, 56, 0.6 + 0.15 * Math.sin(t * 3));
         ctx.save(); ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(6 * T + 16, 15 * T + 16 + sy, 17, 0, 7); ctx.fill(); ctx.fillStyle = '#fff6cf'; ctx.beginPath(); ctx.arc(6 * T + 11, 15 * T + 10 + sy, 6, 0, 7); ctx.fill(); ctx.restore();
+        ctx.restore();
         // зелёная — зрение (скромная)
         BWC.Art.drawGlow(ctx, 'green', 12 * T - 12, 15 * T - 8 + sy, 46, 0.5 + 0.2 * Math.sin(t * 2.4));
         ctx.save(); ctx.fillStyle = '#2fa877'; ctx.beginPath(); ctx.arc(12 * T + 16, 15 * T + 16 + sy, 14, 0, 7); ctx.fill(); ctx.fillStyle = '#7df0b0'; ctx.beginPath(); ctx.arc(12 * T + 16, 15 * T + 16 + sy, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#d9ffe9'; ctx.beginPath(); ctx.arc(12 * T + 12, 15 * T + 12 + sy, 3, 0, 7); ctx.fill(); ctx.restore();
         // подписи
-        const p2 = G.player;
+
         ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)';
         ctx.fillStyle = '#ffe6a8'; ctx.strokeText('СИЛА', 6 * T + 16, 15 * T - 8 + sy); ctx.fillText('СИЛА', 6 * T + 16, 15 * T - 8 + sy);
         ctx.fillStyle = '#a9ffd6'; ctx.strokeText('ЗРЕНИЕ', 12 * T + 16, 15 * T - 8 + sy); ctx.fillText('ЗРЕНИЕ', 12 * T + 16, 15 * T - 8 + sy);
-        const tip = near(p2, 6 * T + 16, 15 * T + 36, 72) ? 'E — коснуться сферы СИЛЫ' : (near(p2, 12 * T + 16, 15 * T + 36, 72) ? 'E — коснуться сферы ЗРЕНИЯ' : 'E — коснуться сферы');
-        ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = '#f0e9ff'; ctx.strokeText(tip, 9 * T + 16, 16 * T + 40); ctx.fillText(tip, 9 * T + 16, 16 * T + 40);
+
         ctx.restore();
       }
     });
@@ -4491,7 +4562,7 @@ body.touch-on #joy-zone { left: 0; }
     b.rect(22, 18, 4, 2, '#');       // пьедестал под плиту 2
     b.plat(19, 18, 2);
     // пропасть со скрытыми платформами (x=31..48)
-    b.plat(32, 16, 3, 'H'); b.plat(38, 15, 3, 'H'); b.plat(43, 16, 3, 'H');
+    b.plat(29,18,2); b.plat(32, 16, 3, 'H'); b.plat(38, 15, 3, 'H'); b.plat(43, 16, 3, 'H'); b.plat(47,18,2);
     // зал 2
     b.ground(49, 74, 20);
     b.rect(49, 10, 26, 1, '#');      // балка-потолок зала
@@ -4543,10 +4614,7 @@ body.touch-on #joy-zone { left: 0; }
           BWC.UI.toast('Все три плиты нажаты', 'Ворота открыты'); G.saveSnapshot();
           G.updateObjective();
         }
-        // алтарь
-        if (!f.l3Altar && !G.scriptBusy() && near(p, 68 * T + 16, 19 * T + 8, 62)) {
-          G.flags.altarTouched = true;
-        }
+
       },
       objective(G) {
         const f = G.flags, W = G.world; if (!f.platesDone) return 'Активируйте три плиты-переключателя (' + W.platesPressed + ' / ' + W.platesTotal + ')';
@@ -4555,160 +4623,46 @@ body.touch-on #joy-zone { left: 0; }
         return 'Войдите в дверь храма (E)';
       },
       onPlatePressed(pl, G) { BWC.Audio.sfx('checkpoint'); BWC.FX.ring(pl.x + 16, pl.y + 20, '#5ff2b4', 8, 50, 0.35, 4); },
-      onInteract(G) {
-        const p = G.player, f = G.flags; if (G.scriptBusy()) return false;
-        if (!f.l3Altar && near(p, 68 * T + 16, 19 * T + 8, 70)) { G.runScript(S.L3_altar()); return true; }
-        return false;
-      },
+      actions: [point(68,20,'Коснуться алтаря',G=>{
+        if (!G.flags.platesDone) { G.whisper('Сначала зажгите три плиты'); return; }
+        G.runScript(S.L3_altar());
+      },'l3Altar',106)],
       drawExtra(ctx, G) {
         const t = G.time, f = G.flags;
         // алтарный пьедестал
         BWC.Art.drawGlow(ctx, 'gold', 68 * T - 14, 18 * T - 20, 60, 0.35 + 0.12 * Math.sin(t * 2.5));
         ctx.save(); ctx.fillStyle = '#7a5623'; ctx.fillRect(68 * T - 2, 19 * T + 6, 36, 26); ctx.fillStyle = '#dab055'; ctx.fillRect(68 * T - 4, 19 * T + 2, 40, 6); ctx.fillStyle = '#513715'; ctx.fillRect(68 * T - 2, 20 * T - 6, 36, 6);
         ctx.fillStyle = '#ffd966'; ctx.fillRect(68 * T + 8, 19 * T + 10, 16, 4); ctx.restore();
-        // подсказка над алтарём
-        if (!f.l3Altar && near(G.player, 68 * T + 16, 19 * T + 8, 100) && !G.scriptBusy()) {
-          ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#ffe6a8';
-          ctx.strokeText('E — коснуться алтаря', 68 * T + 16, 17 * T + 4 + Math.sin(t * 4) * 2); ctx.fillText('E — коснуться алтаря', 68 * T + 16, 17 * T + 4 + Math.sin(t * 4) * 2); ctx.restore();
-        }
+
       }
     });
   })();
 
   // ============================================================
-  // УРОВЕНЬ 4. ДОМ-КРЕПОСТЬ СНЕЖКА И ХРУСТАЛЬНЫЙ ЗАЛ
-  // ============================================================
+  // Хрустальный зал: отдельная карта, та же система координат кристалла.
   (function () {
-    const b = GB(150, 48);
-    b.rect(0, 0, 1, 48, '#'); b.rect(149, 0, 1, 48, '#'); b.rect(0, 46, 150, 2, '#');
-    b.rect(1, 20, 64, 28, '#');                  // плато-утёс
-    b.rect(24, 20, 3, 18, ' ');                  // колодец вниз
-    b.rect(24, 38, 23, 8, ' ');                  // подземный зал с рунами
-    b.rect(50, 16, 4, 4, '#');                   // помост Снежка для стрельбы
-    b.plat(66, 21, 3); b.plat(70, 23, 3); b.plat(74, 25, 3);
-    b.rect(66, 28, 83, 6, '#');                  // крыша пещеры
-    b.rect(79, 28, 4, 6, ' ');                   // лаз в крыше
-    b.rect(65, 28, 2, 20, '#');                  // левая стена зала
-    b.rect(148, 28, 1, 20, '#');                 // правая стена зала
-    // маркеры: плато
-    b.put(4, 19, 'P'); b.put(8, 19, 'c'); b.put(46, 19, 'c'); b.put(60, 19, 'c');
-    b.put(6, 19, 'B'); b.put(18, 19, 'B'); b.put(29, 19, 'B'); b.put(49, 19, 'B');
-    // маркеры: пещера
-    b.put(76, 45, 'c'); b.put(85, 40, 'm'); b.put(90, 38, 'f'); b.put(100, 45, 'x'); b.put(112, 40, 'f'); b.put(121, 45, 't'); b.put(128, 38, 'h');
-    b.put(73, 45, 'B'); b.put(140, 45, 'B'); b.put(146, 45, 'B');
-    b.put(144, 45, 'D');
-    const RUNE_CELLS = [[27, 45], [35, 45], [43, 45]];
-    const CRYSTAL_X = 106 * T + 16, FLOOR_Y = 20 * T;
+    const b = GB(150,48), CRYSTAL_X=106*T+16;
+    b.ground(0,148,46); b.col(0,0,47,'#'); b.col(149,0,47,'#');
+    b.rect(1,20,148,4,'#');
+    b.rect(13,39,6,7,'#'); b.plat(8,43,3); b.plat(11,41,2);
+    b.rect(22,46,14,2,' '); b.plat(22,42,4); b.plat(28,40,4,'H'); b.plat(34,42,4);
+    b.rect(46,37,4,9,'#'); b.plat(41,43,3); b.plat(44,40,2);
+    b.col(58,24,45,'S'); b.rect(65,46,10,2,' '); b.plat(66,44,3); b.plat(71,42,3);
+    b.rect(83,41,6,5,'#'); b.plat(79,43,3); b.col(94,24,45,'S');
+    for(const x of [5,39,76,99,136]) b.put(x,45,'c');
+    for(const x of [9,52,81,96,129,140]) b.put(x,45,'B');
+    for(const x of [18,43,63,88,111]) b.put(x,38,'f');
+    for(const x of [11,54,80,125]) b.put(x,45,'x');
+    b.put(62,45,'m');b.put(90,45,'m');b.put(101,45,'h');b.put(144,45,'D');
     LEVELS.push({
-      id: 4, name: 'Хрустальный Зал', chapter: 'Глава 5–6', theme: 'crystal', music: 'crystal',
-      w: b.w, h: b.h, map: b.build(), player: 'mother', start: { x: 4 * T + 5, y: FLOOR_Y },
-      intro: () => S.L4_intro(), outro: () => S.L4_outro(), allowSwap: false,
-      hints: [
-        { x1: 0, x2: 24 * T, text: 'Дом-Крепость Снежка: у зеркала — бой с тенью, на площадке — ловля стрел, в колодце — зал с рунами' },
-        { x1: 24 * T, x2: 30 * T, text: 'Колодец ведёт в подземный зал с рунами. E — взаимодействие' },
-        { x1: 30 * T, x2: 58 * T, text: 'Тренировки: E у зеркала · E у помоста Снежка · E у круга рун в подземном зале' },
-        { x1: 58 * T, x2: 64 * T, text: 'Край утёса: звёзды и разговор со Снежком' },
-        { x1: 64 * T, x2: 99999, text: 'Спуск в Хрустальный Зал: спрыгните в лаз и найдите кристалл (E)' }
-      ],
-      bossSpawn: { x: 44 * T, y: 12 * T },
-      bossArena: { x1: 27 * T, x2: 62 * T, y1: 8 * T, y2: FLOOR_Y },
-      altarEmerald: { x: 106 * T, y: 44 * T - 20 }, runeCells: RUNE_CELLS,
-      doorOpen(G) { return !!G.flags.crystalDone; },
-      onLoad(G) {
-        this._echoStarted = false; this._crystalWave = false; this._mirrorHintT = 0;
-      },
-      tick(G, dt) {
-        const p = G.player, f = G.flags;
-        if (G.scriptBusy() || G.bossActive) return;
-        if (f.t1 && f.t2 && f.t3 && !f.echoDead && !this._echoStarted) {
-          if (p.cx > 36 * T && p.cx < 49 * T && Math.abs(p.cy - (FLOOR_Y - 20)) < 220) { this._echoStarted = true; G.runScript(S.L4_echo()); return; }
-        }
-        if (f.echoDead && !f.romance && p.cx > 59 * T && p.cx < 64.5 * T && Math.abs(p.cy - (FLOOR_Y - 20)) < 200) { G.runScript(S.L4_romance()); return; }
-      },
-      objective(G) {
-        const f = G.flags; if (G.train) { if (G.train.type === 'clone') return 'Победите своё отражение в магическом зеркале!'; if (G.train.type === 'bolts') return 'Уклоняйтесь от арбалетных стрел Снежка!'; if (G.train.type === 'runes') return 'Зажгите три руны Изумрудной Вспышкой (L)!'; if (G.train.type === 'crystal') return 'Отбейте теней Техно-Кота!'; }
-        if (G.boss) return 'Победите: ' + G.boss.name;
-        if (f.crystalDone) return 'Войдите в дверь Хрустального Зала (E)';
-        if (f.romance) return 'Спуститесь в пещеру и коснитесь сиреневого кристалла (E)';
-        if (f.echoDead) return 'Отдохните на краю утёса (правый край плато)';
-        if (f.t1 && f.t2 && f.t3) return 'Все тренировки пройдены — вернитесь во двор крепости';
-        return 'Тренировки: ' + (f.t1 ? '✓' : '○') + ' бой с тенью (зеркало) · ' + (f.t2 ? '✓' : '○') + ' ловля стрел (помост) · ' + (f.t3 ? '✓' : '○') + ' тайная магия (подземный зал)';
-      },
-      onInteract(G) {
-        const p = G.player, f = G.flags; if (G.scriptBusy() || G.bossActive || G.train) return false;
-        // зеркало
-        if (!f.t1 && near(p, 34 * T + 16, FLOOR_Y - 44, 76)) { G.runScript(S.L4_t1_start()); return true; }
-        // помост Снежка (ловля стрел) — зона у подножия помоста
-        if (!f.t2 && near(p, 50 * T, FLOOR_Y - 24, 118) && p.y > 16 * T) { G.runScript(S.L4_t2_start()); return true; }
-        // круг рун в подземном зале
-        if (!f.t3 && p.cy > 38 * T && p.cx > 24 * T && p.cx < 47 * T && near(p, 37 * T + 16, 46 * T - 20, 110)) { G.runScript(S.L4_t3_start()); return true; }
-        // кристалл в Хрустальном Зале
-        if (f.romance && !f.crystalDone && near(p, CRYSTAL_X, 46 * T - 44, 104)) {
-          G.runScript(S.L4_crystal(), () => { if (!G.flags.crystalDone) G.runScript(S.L4_crystal_fight()); });
-          return true;
-        }
-        return false;
-      },
-      onBossDefeated(G, boss) { if (boss.type === 'echo' && !G.flags.echoDead) G.runScript(S.L4_echo_done()); },
-      drawExtra(ctx, G) {
-        const t = G.time, f = G.flags, A = BWC.Art;
-        // ---------- КРЕПОСТЬ (задний план плато) ----------
-        const gx = 27 * T, gy = FLOOR_Y; // начало частокола
-        ctx.save();
-        // частокол
-        ctx.fillStyle = '#5a3c22'; ctx.fillRect(gx, gy - 112, 6 * T, 112);
-        for (let i = 0; i < 24; i++) { const x = gx + i * 8; ctx.fillStyle = i % 2 ? '#6b4828' : '#4a3019'; ctx.fillRect(x, gy - 122, 8, 122); ctx.beginPath(); ctx.moveTo(x, gy - 122); ctx.lineTo(x + 4, gy - 132); ctx.lineTo(x + 8, gy - 122); ctx.closePath(); ctx.fill(); }
-        // башни-ворота
-        for (const tx of [gx + 10, gx + 5 * T + 14]) {
-          ctx.fillStyle = '#4a3019'; ctx.fillRect(tx - 6, gy - 208, 92, 208); ctx.fillStyle = '#6b4828'; ctx.fillRect(tx, gy - 200, 80, 200);
-          ctx.fillStyle = '#7a2a2a'; ctx.beginPath(); ctx.moveTo(tx - 14, gy - 208); ctx.lineTo(tx + 40, gy - 268); ctx.lineTo(tx + 94, gy - 208); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#5a1c1c'; ctx.beginPath(); ctx.moveTo(tx + 40, gy - 268); ctx.lineTo(tx + 94, gy - 208); ctx.lineTo(tx + 54, gy - 208); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#ffc857'; ctx.fillRect(tx + 26, gy - 170, 28, 32); ctx.fillStyle = '#2a1a0c'; ctx.fillRect(tx + 38, gy - 170, 3, 32); ctx.fillRect(tx + 26, gy - 156, 28, 3);
-          ctx.fillStyle = '#2c66c8'; ctx.fillRect(tx + 18, gy - 128, 44, 30); ctx.fillStyle = '#a9d8ff'; ctx.fillRect(tx + 18, gy - 128, 44, 4); ctx.fillStyle = '#7df0b0'; ctx.fillRect(tx + 35, gy - 118, 10, 10);
-        }
-        // ворота
-        ctx.fillStyle = '#3a2412'; ctx.fillRect(gx + 64, gy - 118, 178, 118); ctx.fillStyle = '#5c3d22';
-        for (let i = 0; i < 8; i++) ctx.fillRect(gx + 68 + i * 22, gy - 114, 18, 114);
-        ctx.fillStyle = '#8a8fa8'; ctx.fillRect(gx + 64, gy - 70, 178, 6); ctx.fillStyle = '#c6cbe0'; for (let i = 0; i < 8; i++) ctx.fillRect(gx + 70 + i * 22, gy - 72, 4, 4);
-        // вывеска-герб
-        ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(gx + 153, gy - 132, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#2f8f66'; ctx.beginPath(); ctx.arc(gx + 153, gy - 132, 10, 0, 7); ctx.fill();
-        // флаги на шестах
-        for (const fx of [gx - 10, gx + 250]) { ctx.fillStyle = '#3a2412'; ctx.fillRect(fx, gy - 230, 4, 230); ctx.fillStyle = '#2c66c8'; ctx.beginPath(); ctx.moveTo(fx + 4, gy - 228); ctx.quadraticCurveTo(fx + 34 + Math.sin(t * 3) * 4, gy - 220, fx + 44, gy - 224); ctx.lineTo(fx + 44, gy - 198); ctx.quadraticCurveTo(fx + 24, gy - 202 + Math.sin(t * 3) * 3, fx + 4, gy - 196); ctx.closePath(); ctx.fill(); }
-        ctx.restore();
-        // ---------- ЗЕРКАЛО ----------
-        const mx = 34 * T + 16, my = FLOOR_Y - 92;
-        A.drawGlow(ctx, 'cyan', mx - 44, my - 30, 54, 0.25 + 0.1 * Math.sin(t * 2));
-        ctx.drawImage(A.SPR.mirror, mx - 32, my);
-        if (!f.t1 && near(G.player, mx, FLOOR_Y - 40, 110) && !G.scriptBusy() && !G.bossActive) {
-          ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#ffe6a8';
-          ctx.strokeText(f.t1 ? 'Тренировка пройдена' : 'E — бой с тенью', mx, my - 14 + Math.sin(t * 4) * 2); ctx.fillText(f.t1 ? 'Тренировка пройдена' : 'E — бой с тенью', mx, my - 14 + Math.sin(t * 4) * 2); ctx.restore();
-        }
-        // ---------- СНЕЖОК НА ПОМОСТЕ ----------
-        const snowX = 52 * T + 16, snowY = 16 * T;
-        const isBolts = G.train && G.train.type === 'bolts';
-        if (isBolts || f.t2) {
-          const spr = A.SPR.snow.idle[Math.floor(t * 1.2) % 2];
-          ctx.save(); ctx.translate(snowX, 0); ctx.scale(-1, 1); ctx.drawImage(spr, -32, snowY - 62, 64, 64); ctx.restore();
-          if (!G.scriptBusy() && near(G.player, 50 * T, FLOOR_Y - 24, 118) && G.player.y > 16 * T && !f.t2) {
-            ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#a9d8ff';
-            ctx.strokeText('E — ловля стрел', snowX, snowY - 74 + Math.sin(t * 4) * 2); ctx.fillText('E — ловля стрел', snowX, snowY - 74 + Math.sin(t * 4) * 2); ctx.restore();
-          }
-        } else if (!f.t2 && near(G.player, 50 * T, FLOOR_Y - 24, 118) && G.player.y > 16 * T && !G.scriptBusy()) {
-          ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#a9d8ff';
-          ctx.strokeText('E — ловля стрел', snowX, FLOOR_Y - 150 + Math.sin(t * 4) * 2); ctx.fillText('E — ловля стрел', snowX, FLOOR_Y - 150 + Math.sin(t * 4) * 2); ctx.restore();
-        }
-        // ---------- КРУГ РУН В ПОДЗЕМНОМ ЗАЛЕ ----------
-        if (!f.t3) {
-          const rx = 37 * T, ry = 45 * T + 16;
-          const hasSeals = G.world.grid[45][27] === 'S' || G.world.grid[45][35] === 'S' || G.world.grid[45][43] === 'S';
-          ctx.drawImage(A.SPR.rune[hasSeals ? 1 : 0], rx, ry);
-          A.drawGlow(ctx, hasSeals ? 'green' : 'gold', rx - 12, ry - 8, 40, 0.35 + 0.15 * Math.sin(t * 3));
-          for (const c of RUNE_CELLS) if (G.world.grid[c[1]][c[0]] === 'S') A.drawGlow(ctx, 'green', c[0] * T - 8, c[1] * T - 2, 34, 0.5 + 0.2 * Math.sin(t * 5));
-          if (near(G.player, rx + 16, ry + 8, 100) && !G.scriptBusy() && !G.train) {
-            ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#ffe6a8';
-            ctx.strokeText('E — тайная магия', rx + 16, ry - 16 + Math.sin(t * 4) * 2); ctx.fillText('E — тайная магия', rx + 16, ry - 16 + Math.sin(t * 4) * 2); ctx.restore();
-          }
-        }
+      id:4,name: 'Хрустальный Зал',theme:'crystal',music:'crystal',player:'mother',allowSwap:false,
+      w:b.w,h:b.h,map:b.build(),start:{x:3*T,y:46*T},outro:S.L4_outro,
+      hints:[{x1:0,x2:96*T,text:'Зрение (V) показывает скрытые мосты. Вспышка (L) разрушает печати.'}],
+      actions:[point(106,46,'Открыть книгу у кристалла',G=>G.runScript(S.L4_crystal(),()=>G.runScript(S.L4_crystal_fight())),'crystalDone',125)],
+      doorOpen:G=>!!G.flags.crystalDone,
+      objective:G=>G.train?'Победите теней у портала':G.flags.crystalDone?'Идите к выходу из зала':'Найдите сиреневый кристалл и книгу Мурза',
+      tick(){},drawExtra(ctx,G){
+        const t=G.time,f=G.flags,A=BWC.Art;
         // ---------- КРИСТАЛЛ В ХРУСТАЛЬНОМ ЗАЛЕ ----------
         const cy = 46 * T; // пол зала
         const pulse = 0.5 + 0.2 * Math.sin(t * 2.2);
@@ -4724,10 +4678,6 @@ body.touch-on #joy-zone { left: 0; }
         // книга на подставке
         ctx.fillStyle = '#2a2148'; ctx.fillRect(CRYSTAL_X + 58, cy - 58, 30, 8); ctx.fillStyle = '#8a8fa8'; ctx.fillRect(CRYSTAL_X + 60, cy - 72, 26, 16); ctx.fillStyle = '#c6cbe0'; ctx.fillRect(CRYSTAL_X + 60, cy - 72, 26, 3); ctx.fillStyle = '#5ff2b4'; ctx.fillRect(CRYSTAL_X + 70, cy - 67, 6, 6);
         ctx.restore();
-        if (!f.crystalDone && f.romance && near(G.player, CRYSTAL_X, cy - 40, 120) && !G.scriptBusy() && !G.train) {
-          ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#e3d0ff';
-          ctx.strokeText('E — активировать кристалл', CRYSTAL_X, cy - 166 + Math.sin(t * 4) * 2); ctx.fillText('E — активировать кристалл', CRYSTAL_X, cy - 166 + Math.sin(t * 4) * 2); ctx.restore();
-        }
       }
     });
   })();
@@ -4736,9 +4686,8 @@ body.touch-on #joy-zone { left: 0; }
   // УРОВЕНЬ 5. НОЧНАЯ ДЕРЕВНЯ
   // ============================================================
   (function () {
-    const b = GB(150, 26);
-    b.rect(0, 0, 1, 26, '#'); b.rect(149, 0, 1, 26, '#');
-    b.ground(1, 148, 20);
+    const b = GB(100,26);
+    b.col(0,0,25,'#'); b.col(99,0,25,'#'); b.ground(1,98,20);
     b.plat(14, 15, 8); b.plat(30, 14, 9); b.plat(48, 15, 8); b.plat(64, 16, 6);
     // зоны тени
     b.rect(10, 17, 8, 3, 'z'); b.rect(24, 17, 8, 3, 'z'); b.rect(39, 17, 9, 3, 'z'); b.rect(55, 17, 6, 3, 'z'); b.rect(70, 17, 9, 3, 'z'); b.rect(84, 17, 8, 3, 'z');
@@ -4751,37 +4700,27 @@ body.touch-on #joy-zone { left: 0; }
     b.put(38, 19, 'c'); b.put(52, 19, 'x'); b.put(51, 14, 'h'); b.put(51, 18, 's');
     b.put(62, 19, 'c'); b.put(68, 18, 's');
     b.put(72, 19, 'c'); b.put(82, 18, 's'); b.put(79, 19, 'x'); b.put(92, 19, 'x');
-    b.put(95, 19, 'c'); b.put(99, 18, 'm');
-    b.put(133, 18, 'E'); b.put(142, 19, 'D');
-    b.put(7, 19, 'B'); b.put(19, 19, 'B'); b.put(29, 19, 'B'); b.put(44, 19, 'B'); b.put(61, 19, 'B'); b.put(75, 19, 'B'); b.put(88, 19, 'B'); b.put(106, 19, 'B'); b.put(124, 19, 'B'); b.put(138, 19, 'B');
+    b.put(96,19,'D');
+    for(const x of [7,19,29,44,61,75,88])b.put(x,19,'B');
     const GATE = []; for (let y = 6; y <= 19; y++) GATE.push([94, y]);
-    const HOUSE_X = 80 * T + 16;
-    const WHISPERS = ['…Бу-у-уся…', '…он идёт за тобой…', '…она — твоё будущее…', '…не отпускай её…', '…Луттиана помнит…', '…дыра в мироздании…', '…семь изумрудов…', '…мама?..'];
+    const HOUSE_X = 80*T+16;
     LEVELS.push({
-      id: 5, name: 'Ночная Деревня', chapter: 'Глава 7', theme: 'night', music: 'night',
+      id: 17, name: 'Ночная Деревня', chapter: 'Глава 7', theme: 'night', music: 'night',
       w: b.w, h: b.h, map: b.build(), player: 'mother', start: { x: 3 * T + 5, y: 20 * T }, allowSwap: false, hasStealth: true,
-      intro: (G) => [...S.L5_intro(), ...S.L5_intro_hint()], outro: () => S.L5_outro(),
+      intro: () => [...S.L5_intro(), ...S.L5_intro_hint()],
       hints: [
         { x1: 0, x2: 99999, text: 'Прячьтесь в тенях (тёмные зоны): теневые враги не видят вас, пока вы в тени' }
       ],
-      bossSpawn: { x: 114 * T, y: 20 * T }, bossArena: { x1: 97 * T, x2: 131 * T, y1: 8 * T, y2: 20 * T },
-      doorOpen(G) { return !!G.flags.murkaDead; },
+      actions:[point(80,20,'Войти к Шаманке',G=>G.runScript(S.L5_shaman()),'shamanMet',112)],
+      doorOpen:G=>!!G.flags.shamanMet,
       onLoad(G) { this._gateOpen = !!G.flags.shamanMet; if (this._gateOpen) for (const c of GATE) G.world.setTile(c[0], c[1], ' '); },
       tick(G, dt) {
         const p = G.player, f = G.flags;
         if (f.shamanMet && !this._gateOpen) { this._gateOpen = true; for (const c of GATE) G.world.setTile(c[0], c[1], ' '); BWC.Audio.sfx('seal'); BWC.FX.ring(94 * T + 16, 14 * T, '#8fa8ff', 20, 150, 0.5, 6); G.shake(8); }
         if (G.scriptBusy() || G.bossActive) return;
         if (!f.murkaWhisper && p.cx > 65 * T && p.cx < 70 * T) { G.runScript(S.L5_murka()); return; }
-        if (f.shamanMet && !f.murkaDead && p.cx > 99 * T && p.cx < 131 * T && p.y > 10 * T) { G.runScript(S.L5_bossIntro()); return; }
-        if (!f.murkaDead) G.objective = !f.murkaWhisper ? 'Проберитесь через деревню, прячась в тенях' : (!f.shamanMet ? 'Найдите дом Шаманки (E)' : 'Победите Мурку-Тень за воротами');
-        else G.objective = 'Возьмите изумруд и войдите в дверь';
       },
-      onInteract(G) {
-        const p = G.player, f = G.flags; if (G.scriptBusy() || G.bossActive) return false;
-        if (!f.shamanMet && near(p, HOUSE_X, 19 * T + 8, 80)) { G.runScript(S.L5_shaman()); return true; }
-        return false;
-      },
-      onBossDefeated(G, boss) { if (boss.type === 'murka' && !G.flags.murkaDead) G.runScript(S.L5_bossAfter()); },
+      objective:G=>G.flags.shamanMet?'За воротами вас ждёт Мурка-Тень':G.flags.murkaWhisper?'Найдите дом Шаманки':'Пройдите деревню, прячась в тенях',
       drawExtra(ctx, G) {
         const t = G.time, A = BWC.Art, gy = 20 * T;
         // дома деревни
@@ -4798,7 +4737,7 @@ body.touch-on #joy-zone { left: 0; }
         };
         house(140, 150, 120, '#7a2a3a', true, 1); house(420, 170, 140, '#5a2a6a', true, 2); house(700, 140, 110, '#7a3a2a', true, 3);
         house(1000, 180, 150, '#3a2a7a', true, 4); house(1380, 150, 120, '#6a2a4a', true, 5); house(1700, 160, 130, '#2a3a7a', true, 6);
-        house(2060, 150, 120, '#7a2a3a', true, 7); house(3050, 190, 160, '#4a2a7a', true, 8); house(3500, 150, 110, '#6a2a4a', true, 9);
+        house(2060, 150, 120, '#7a2a3a', true, 7);
         // хижина Шаманки
         const hx = HOUSE_X;
         A.drawGlow(ctx, 'purple', hx - 110, gy - 140, 100, 0.28 + 0.08 * Math.sin(t * 2));
@@ -4812,10 +4751,7 @@ body.touch-on #joy-zone { left: 0; }
         // окна-свечи
         for (const wx of [hx - 58, hx + 40]) { ctx.fillStyle = '#ffc857'; ctx.fillRect(wx, gy - 92, 18, 22); A.drawGlow(ctx, 'gold', wx - 14, gy - 96, 34, 0.35 + 0.08 * Math.sin(t * 4 + wx)); }
         ctx.restore();
-        if (!G.flags.shamanMet && near(G.player, hx, gy - 24, 110) && !G.scriptBusy()) {
-          ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#ffe6a8';
-          ctx.strokeText('E — войти к Шаманке', hx, gy - 76 + Math.sin(t * 4) * 2); ctx.fillText('E — войти к Шаманке', hx, gy - 76 + Math.sin(t * 4) * 2); ctx.restore();
-        }
+
       }
     });
   })();
@@ -4849,35 +4785,23 @@ body.touch-on #joy-zone { left: 0; }
     LEVELS.push({
       id: 6, name: 'Долина Шепчущих Камней', chapter: 'Глава 8', theme: 'valley', music: 'valley',
       w: b.w, h: b.h, map: b.build(), player: 'mother', start: { x: 4 * T + 5, y: 24 * T }, allowSwap: false,
-      intro: () => S.L6_intro(), outro: () => S.L6_outro(),
+      outro: () => S.L6_outro(),
       hints: [
-        { x1: 0, x2: 99999, text: 'E — слушать шёпчущие камни · Ищите поляну Лунных Трав в глубине долины' }
+        { x1: 0, x2: 99999, text: 'Ищите камни с голубыми знаками и поляну Лунных Трав' }
       ],
       altarEmerald: { x: 122 * T, y: 23 * T - 22 },
       doorOpen(G) { return !!G.flags.farewell; },
-      onLoad(G) { this._ambush = !!G.flags.ambushDone; this._whisperCd = 0; },
+      onLoad(G) { this._ambush = !!G.flags.ambushDone; },
       tick(G, dt) {
         const p = G.player, f = G.flags;
-        if (this._whisperCd > 0) this._whisperCd -= dt;
+
         if (G.scriptBusy()) return;
         if (!this._ambush && p.cx > 76 * T && p.cx < 84 * T) { this._ambush = true; G.flags.ambushDone = true; G.runScript(S.L6_ambush()); return; }
         if (!f.farewell) G.objective = 'Найдите Лунные Травы на поляне среди синих грибов';
-        else G.objective = 'Возьмите изумруд и войдите в дверь';
+        else G.objective = 'Идите к выходу из долины';
       },
-      onInteract(G) {
-        const p = G.player, f = G.flags; if (G.scriptBusy()) return false;
-        // шёпчущие камни
-        for (let i = 0; i < G.world.specials.r.length; i++) {
-          const r = G.world.specials.r[i];
-          if (near(p, r.x + 16, r.y + 16, 58)) { if (this._whisperCd > 0) return true; this._whisperCd = 0.5; G.whisper(WHISPER_LINES[(i + Math.floor(G.time)) % WHISPER_LINES.length]); BWC.Audio.sfx('whisper'); return true; }
-        }
-        // поляна Лунных Трав
-        if (!f.farewell && near(p, HERB.x, HERB.y - 24, 78)) {
-          const steps = [...S.L6_echo(), ...S.L6_farewell(), H.act(G2 => G2.giveEmeraldAtAltar())];
-          G.runScript(steps); return true;
-        }
-        return false;
-      },
+      actions:[point(119,24,'Сорвать Лунную Траву',G=>G.runScript([...S.L6_echo(),...S.L6_farewell(),H.act(g=>g.giveEmeraldAtAltar())]),'farewell',113)],
+      stones:WHISPER_LINES,
       drawExtra(ctx, G) {
         const t = G.time, A = BWC.Art, f = G.flags;
         // шепчущие камни
@@ -4899,10 +4823,7 @@ body.touch-on #joy-zone { left: 0; }
           }
           A.drawGlow(ctx, 'white', HERB.x - 50, HERB.y - 84, 60, 0.35 + 0.15 * Math.sin(t * 3));
           ctx.save(); ctx.drawImage(A.SPR.herb, HERB.x - 24, HERB.y - 76, 48, 48); ctx.restore();
-          if (near(G.player, HERB.x, HERB.y - 24, 110) && !G.scriptBusy()) {
-            ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#cfe6ff';
-            ctx.strokeText('E — сорвать Лунную Траву', HERB.x, HERB.y - 98 + Math.sin(t * 4) * 2); ctx.fillText('E — сорвать Лунную Траву', HERB.x, HERB.y - 98 + Math.sin(t * 4) * 2); ctx.restore();
-          }
+
         }
       }
     });
@@ -4932,13 +4853,13 @@ body.touch-on #joy-zone { left: 0; }
     LEVELS.push({
       id: 7, name: 'Святилище Первого Кода', chapter: 'Глава 9', theme: 'tech', music: 'tech',
       w: b.w, h: b.h, map: b.build(), player: 'daughter', start: { x: 3 * T + 5, y: FLOOR_Y },
-      intro: () => S.L7_intro(), outro: null,
+
       allowSwap: true, needMotherJoin: true,
       hints: [
         { x1: 0, x2: 11 * T, text: 'Дочь: магия взгляда (L) — самонаводящийся снаряд, взламывает коды Техно-Кота' },
         { x1: 11 * T, x2: 31 * T, text: 'Идите вперёд навстречу матери' },
         { x1: 31 * T, x2: 110 * T, text: 'Tab — смена персонажа: мать снимает печати Вспышкой (L), дочь взламывает коды взглядом (L)' },
-        { x1: 110 * T, x2: 99999, text: 'E — войти в Святилище Лунных Котов' }
+        { x1: 110 * T, x2: 99999, text: 'Святилище Лунных Котов — за последними башнями' }
       ],
       doorOpen(G) { return !!G.flags.awakened; },
       onLoad(G) { },
@@ -4953,11 +4874,7 @@ body.touch-on #joy-zone { left: 0; }
         else if (!f.awakened) G.objective = 'Доберитесь до Святилища Лунных Котов';
         else G.objective = 'Войдите в дверь Святилища';
       },
-      onInteract(G) {
-        const p = G.player, f = G.flags; if (G.scriptBusy()) return false;
-        if (!f.awakened && near(p, ALTAR_X, FLOOR_Y - 30, 92)) { G.runScript([...S.L7_awake(), ...S.L7_fusion()]); return true; }
-        return false;
-      },
+      actions:[point(130,22,'Войти в Святилище',G=>G.runScript([...S.L7_awake(),...S.L7_fusion()]),'awakened',132)],
       drawExtra(ctx, G) {
         const t = G.time, A = BWC.Art, f = G.flags;
         // алтарь-консоль Святилища
@@ -4971,10 +4888,7 @@ body.touch-on #joy-zone { left: 0; }
         ctx.globalAlpha = 1; ctx.fillStyle = '#3ff2ff'; ctx.fillRect(ALTAR_X - 2, FLOOR_Y - 78, 4, 34); ctx.fillStyle = '#c9fbff'; ctx.fillRect(ALTAR_X - 5, FLOOR_Y - 128 + Math.sin(t * 2) * 4, 10, 10);
         ctx.restore();
         A.drawGlow(ctx, 'green', ALTAR_X - 20, FLOOR_Y - 136 + Math.sin(t * 2) * 4, 26, 0.6);
-        if (!f.awakened && near(G.player, ALTAR_X, FLOOR_Y - 30, 130) && !G.scriptBusy()) {
-          ctx.save(); ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.85)'; ctx.fillStyle = '#d6fcff';
-          ctx.strokeText('E — войти в Святилище Лунных Котов', ALTAR_X, FLOOR_Y - 160 + Math.sin(t * 4) * 2); ctx.fillText('E — войти в Святилище Лунных Котов', ALTAR_X, FLOOR_Y - 160 + Math.sin(t * 4) * 2); ctx.restore();
-        }
+
       }
     });
   })();
@@ -5002,7 +4916,7 @@ body.touch-on #joy-zone { left: 0; }
         if (boss && boss.phase === 3) return 'Уберите когти. Подлетите к дочке и обнимите её (E)';
         return 'Победите Льва666 — Ядро Пустоты';
       },
-      onInteract(G) { return false; },
+
       onBossDefeated(G, boss) { },
       drawExtra(ctx, G) {
         const t = G.time, A = BWC.Art, boss = G.bossByType && G.bossByType('lion');
@@ -5013,7 +4927,214 @@ body.touch-on #joy-zone { left: 0; }
     });
   })();
 
-  BWC.Levels.byId = function (id) { return LEVELS.find(l => l.id === id) || null; };
+  // Additional journeys. Terrain, encounter positions and checkpoints are in tiles.
+  function journey(id,name,theme,width,design,options) {
+    const b=GB(width,26);
+    b.ground(0,width-1,20); b.col(0,0,19,'#'); b.col(width-1,0,19,'#');
+    b.put(3,19,'P');b.put(width-5,19,'D');
+    const tools={
+      gap:(x,w)=>b.rect(x,20,w,6,' '),
+      step:(x,w,height)=>b.rect(x,20-height,w,height,'#'),
+      marks:(ch,...xs)=>xs.forEach(x=>b.put(x,19,ch)),
+      ledges:(...rows)=>rows.forEach(row=>b.plat(...row))
+    };
+    design(b,tools);
+    LEVELS.push({id,name,theme,music:theme,w:b.w,h:b.h,map:b.build(),player:'mother',
+      start:{x:3*T+5,y:20*T},allowSwap:false,tick(){},...options});
+  }
+  function signal(x,y,key,label,message,requiresMentor=false) {
+    const a=point(x,y,label,G=>{
+      if(requiresMentor && !G.flags.mentorMet){G.whisper('Сначала спроси совета у Уголька');return;}
+      G.flags[key]=true;G.saveSnapshot();G.updateObjective();
+      BWC.Audio.sfx('checkpoint'); BWC.FX.ring(a.x,a.y,'#86ffe0',6,74,.4,4);
+      G.whisper(message);
+    },key,74);
+    a.beacon=true;return a;
+  }
+  const guide=(text)=>[{x1:0,x2:Infinity,text}];
+  const all=(G,keys)=>keys.every(k=>G.flags[k]);
+  const count=(G,keys)=>keys.filter(k=>G.flags[k]).length+' / '+keys.length;
+  const exit='Пройдите через ворота справа';
+
+  journey(9,'Лес Луттианы','forest',85,(b,{gap,step,marks,ledges})=>{
+    step(12,4,2);gap(22,3);step(31,5,2);step(36,5,4);gap(44,7);
+    ledges([19,17,3],[26,16,4],[44,18,3],[49,18,4],[57,17,5],[63,15,3]);
+    marks('c',18,42,55);marks('B',6,28,54,69,75);marks('x',27,60);b.put(38,15,'h');
+  },{
+    intro:S.L1_intro,actions:[point(72,20,'Поговорить с Угольком',G=>G.runScript(S.L1_ugol()),'ugolMet',112)],
+    doorOpen:G=>!!G.flags.ugolMet,objective:G=>G.flags.ugolMet?exit:'Идите вдоль огней к чёрному коту на поляне',
+    hints:[{x1:0,x2:650,text:'A / D — идти   ·   Пробел — прыгать   ·   J — удар   ·   K — рывок'},
+      {x1:650,x2:1950,text:'Над пропастью прыгайте с уступа на уступ. Маяк сохранит путь.'}],
+    drawExtra(c,G){if(!G.flags.ugolMet)actor(c,G,'ugol',72,20);}
+  });
+  journey(10,'Дозорный перевал','forest',99,(b,{gap,step,marks,ledges})=>{
+    step(15,6,3);step(21,6,6);gap(27,9);step(36,5,5);step(41,4,3);
+    ledges([10,18,3],[28,13,3],[33,14,2],[55,17,4],[61,15,4],[68,14,4]);
+    step(74,5,5);marks('x',8,51,66);marks('c',13,48,81);marks('B',5,49,84,91);
+    b.put(38,12,'f');b.put(63,12,'f');b.put(56,16,'h');b.rect(58,19,3,1,'^');
+  },{
+    actions:[point(87,20,'Познакомиться со Снежком',G=>G.runScript(S.meetSnow()),'snowMet',108)],
+    doorOpen:G=>!!G.flags.snowMet,objective:G=>G.flags.snowMet?exit:'Найдите командира стражи за перевалом',
+    hints:guide('К стене + прыжок — взобраться. В воздухе можно сделать рывок.'),
+    drawExtra(c,G){actor(c,G,'snow',87,20);}
+  });
+  journey(11,'Разбитый мост','canyon',106,(b,{gap,step,marks,ledges})=>{
+    gap(13,16);gap(40,17);gap(71,16);step(30,6,3);step(63,5,3);
+    ledges([14,18,3],[19,16,4],[25,17,3],[40,18,4],[46,16,3],[51,15,4],[56,17,2],
+      [71,18,3],[76,17,4],[82,15,4],[88,17,3]);
+    marks('c',10,38,69,93);marks('B',7,37,59,95);marks('x',8,60,98);
+    for(const x of [26,52,83])b.put(x,12,'f');b.put(47,15,'h');
+  },{
+    actions:[signal(32,17,'bridgeWest','Зажечь западный огонь','Сквозь туман видна вторая опора'),
+      signal(65,17,'bridgeEast','Зажечь восточный огонь','Слышишь ветер в шахте?')],
+    doorOpen:G=>G.flags.bridgeWest&&G.flags.bridgeEast,
+    objective(G){return this.doorOpen(G)?exit:'Зажгите огни на двух опорах моста: '+count(G,['bridgeWest','bridgeEast']);}
+  });
+  journey(12,'Сады утренней росы','temple',105,(b,{gap,step,marks,ledges})=>{
+    gap(16,16);gap(50,13);gap(78,12);
+    ledges([17,18,3,'H'],[22,16,4,'H'],[28,17,3],[39,18,4],[44,16,3],[49,15,4,'H'],
+      [55,17,3,'H'],[60,18,3],[78,18,4],[83,16,4,'H'],[88,15,4,'H'],[92,17,3]);
+    marks('c',13,35,71);marks('x',10,41,73,95);marks('B',7,38,70,94);b.put(30,13,'f');b.put(54,12,'f');
+  },{
+    actions:[signal(23,16,'dew1','Собрать росу','Капля дрожит на кончике уса'),signal(50,15,'dew2','Собрать росу','В воде отражается храм'),signal(89,15,'dew3','Собрать росу','Из храма доносится звон')],
+    doorOpen:G=>all(G,['dew1','dew2','dew3']),objective(G){return this.doorOpen(G)?exit:'Соберите три капли на скрытых мостах: '+count(G,['dew1','dew2','dew3']);},
+    hints:guide('Включите Изумрудное Зрение (V или ◉), чтобы встать на скрытые платформы.')
+  });
+
+  // The three lessons share a dedicated sanctuary, not the crystal map.
+  journey(13,'Алтарь Снежка','temple',98,(b,{step,marks,ledges})=>{
+    step(50,4,4);ledges([9,18,5],[16,16,6],[23,18,4],[55,17,4],[66,16,3],[75,16,3]);
+    marks('B',6,19,26,47,55,60,81,90);marks('c',29,45,57,87);
+  },{
+    intro:S.L4_intro,runeCells:[[64,19],[73,19],[82,19]],
+    actions:[point(34,20,'Вызвать отражение',G=>G.runScript(S.L4_t1_start()),'t1',112),
+      point(51,18,'Начать тренировку со Снежком',G=>{
+        if(!G.flags.t1)return G.whisper('Сначала победи отражение у зеркала');
+        G.runScript(S.L4_t2_start());
+      },'t2',153),
+      point(61,20,'Пробудить руны',G=>{
+        if(!G.flags.t2)return G.whisper('Сначала закончи тренировку со стрелами');
+        G.runScript(S.L4_t3_start());
+      },'t3',105)],
+    doorOpen:G=>all(G,['t1','t2','t3']),
+    objective(G){
+      if(G.train)return {clone:'Победите своё отражение',bolts:'Уклоняйтесь от стрел Снежка',runes:'Разрушьте три печати Вспышкой (L)'}[G.train.type];
+      if(!G.flags.t1)return '1 / 3   Найдите зеркало у крепости';
+      if(!G.flags.t2)return '2 / 3   Подойдите к Снежку на помосте';
+      return G.flags.t3?exit:'3 / 3   Коснитесь круга за помостом';
+    },
+    drawExtra(ctx,G){
+      const t=G.time,A=BWC.Art,FLOOR_Y=20*T;
+        // ---------- КРЕПОСТЬ (задний план плато) ----------
+        const gx = 27 * T, gy = FLOOR_Y; // начало частокола
+        ctx.save();
+        // частокол
+        ctx.fillStyle = '#5a3c22'; ctx.fillRect(gx, gy - 112, 6 * T, 112);
+        for (let i = 0; i < 24; i++) { const x = gx + i * 8; ctx.fillStyle = i % 2 ? '#6b4828' : '#4a3019'; ctx.fillRect(x, gy - 122, 8, 122); ctx.beginPath(); ctx.moveTo(x, gy - 122); ctx.lineTo(x + 4, gy - 132); ctx.lineTo(x + 8, gy - 122); ctx.closePath(); ctx.fill(); }
+        // башни-ворота
+        for (const tx of [gx + 10, gx + 5 * T + 14]) {
+          ctx.fillStyle = '#4a3019'; ctx.fillRect(tx - 6, gy - 208, 92, 208); ctx.fillStyle = '#6b4828'; ctx.fillRect(tx, gy - 200, 80, 200);
+          ctx.fillStyle = '#7a2a2a'; ctx.beginPath(); ctx.moveTo(tx - 14, gy - 208); ctx.lineTo(tx + 40, gy - 268); ctx.lineTo(tx + 94, gy - 208); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#5a1c1c'; ctx.beginPath(); ctx.moveTo(tx + 40, gy - 268); ctx.lineTo(tx + 94, gy - 208); ctx.lineTo(tx + 54, gy - 208); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ffc857'; ctx.fillRect(tx + 26, gy - 170, 28, 32); ctx.fillStyle = '#2a1a0c'; ctx.fillRect(tx + 38, gy - 170, 3, 32); ctx.fillRect(tx + 26, gy - 156, 28, 3);
+          ctx.fillStyle = '#2c66c8'; ctx.fillRect(tx + 18, gy - 128, 44, 30); ctx.fillStyle = '#a9d8ff'; ctx.fillRect(tx + 18, gy - 128, 44, 4); ctx.fillStyle = '#7df0b0'; ctx.fillRect(tx + 35, gy - 118, 10, 10);
+        }
+        // ворота
+        ctx.fillStyle = '#3a2412'; ctx.fillRect(gx + 64, gy - 118, 178, 118); ctx.fillStyle = '#5c3d22';
+        for (let i = 0; i < 8; i++) ctx.fillRect(gx + 68 + i * 22, gy - 114, 18, 114);
+        ctx.fillStyle = '#8a8fa8'; ctx.fillRect(gx + 64, gy - 70, 178, 6); ctx.fillStyle = '#c6cbe0'; for (let i = 0; i < 8; i++) ctx.fillRect(gx + 70 + i * 22, gy - 72, 4, 4);
+        // вывеска-герб
+        ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(gx + 153, gy - 132, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#2f8f66'; ctx.beginPath(); ctx.arc(gx + 153, gy - 132, 10, 0, 7); ctx.fill();
+        // флаги на шестах
+        for (const fx of [gx - 10, gx + 250]) { ctx.fillStyle = '#3a2412'; ctx.fillRect(fx, gy - 230, 4, 230); ctx.fillStyle = '#2c66c8'; ctx.beginPath(); ctx.moveTo(fx + 4, gy - 228); ctx.quadraticCurveTo(fx + 34 + Math.sin(t * 3) * 4, gy - 220, fx + 44, gy - 224); ctx.lineTo(fx + 44, gy - 198); ctx.quadraticCurveTo(fx + 24, gy - 202 + Math.sin(t * 3) * 3, fx + 4, gy - 196); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+        // ---------- ЗЕРКАЛО ----------
+        const mx = 34 * T + 16, my = FLOOR_Y - 92;
+        A.drawGlow(ctx, 'cyan', mx - 44, my - 30, 54, 0.25 + 0.1 * Math.sin(t * 2));
+        ctx.drawImage(A.SPR.mirror, mx - 32, my);
+      actor(ctx,G,'snow',52,16);
+      for(const [x,y] of [[61,19],...this.runeCells]){
+        const lit=G.flags.t3 || (G.train?.type==='runes' && G.world.tileAt(x,y)!=='S');
+        if(G.world.tileAt(x,y)==='S')continue;
+        A.drawGlow(ctx,lit?'green':'gold',x*T+16,y*T+16,39,.4);
+        ctx.drawImage(A.SPR.rune[lit?1:0],x*T,y*T);
+      }
+    }
+  });
+  journey(14,'Эхо над крепостью','canyon',83,(b,{step,marks,ledges})=>{
+    step(10,5,4);step(17,5,7);ledges([7,18,3],[24,16,4],[31,17,5],[52,17,4]);
+    marks('c',26,69);marks('B',5,28,60,74);b.put(19,9,'f');b.put(63,19,'h');
+  },{
+    bossSpawn:{x:44*T,y:12*T},bossArena:{x1:29*T,x2:61*T,y1:8*T,y2:20*T},
+    tick(G){if(!G.bossActive&&!G.flags.echoDead&&G.player.cx>30*T)G.runScript(S.L4_echo());},
+    onBossDefeated(G){G.runScript(S.L4_echo_done());},doorOpen:G=>!!G.flags.echoDead,
+    objective:G=>G.flags.echoDead?exit:G.bossActive?'Уклоняйтесь от лапы и бейте после удара':'Проверьте, отчего дрожат стены крепости'
+  });
+  journey(15,'Звёзды над утёсом','night',94,(b,{gap,step,marks,ledges})=>{
+    gap(19,12);gap(55,15);step(34,6,4);step(42,5,7);step(48,5,4);
+    ledges([14,17,4],[20,15,4],[26,16,4],[55,17,3],[60,15,4],[66,17,3]);
+    marks('B',11,32,54,71,86);marks('c',16,53,73);
+  },{
+    actions:[point(81,20,'Сесть рядом со Снежком',G=>G.runScript(S.L4_romance()),'romance',110)],
+    doorOpen:G=>!!G.flags.romance,objective:G=>G.flags.romance?exit:'Найдите Снежка на дальнем краю утёса',
+    drawExtra(c,G){actor(c,G,'snow',81,20);}
+  });
+  journey(16,'Ледяной спуск','crystal',116,(b,{gap,step,marks,ledges})=>{
+    step(12,7,4);gap(23,20);gap(72,18);
+    ledges([22,17,4],[28,14,4],[34,15,3,'H'],[39,18,4],[72,17,4,'H'],[79,14,4],[85,16,4]);
+    for(const x of [49,66,96])b.col(x,0,19,'S');
+    marks('c',21,46,70,93);marks('m',47,64,94);marks('B',10,45,69,100);marks('x',8,56,104);
+    b.put(31,12,'f');b.put(86,11,'f');b.put(61,19,'t');
+  },{doorOpen:G=>!G.world.countChar('S'),objective:G=>G.world.countChar('S')?'Пробейте завалы Вспышкой и спуститесь к залу':exit,
+    hints:guide('Двойной прыжок и рывок помогут преодолеть провалы. Скрытые опоры видны со Зрением.')});
+
+  journey(5,'Охота Мурки-Тени','night',150,(b,{gap,step,marks,ledges})=>{
+    for(const x of [11,39,64,81])b.rect(x,17,6,3,'z');
+    step(20,6,4);step(50,5,5);gap(28,10);gap(70,10);
+    ledges([28,16,4],[34,18,3],[47,18,3],[56,16,5],[70,17,3],[76,16,4]);
+    marks('c',18,43,67,95);marks('B',8,44,68,92,135);marks('m',65,98);
+    for(const x of [17,46,61,88])b.put(x,18,'s');
+    b.put(133,18,'E');b.put(145,19,' ');b.put(142,19,'D');
+  },{
+    hasStealth:true,outro:S.L5_outro,
+      bossSpawn: { x: 114 * T, y: 20 * T }, bossArena: { x1: 97 * T, x2: 131 * T, y1: 8 * T, y2: 20 * T },
+      doorOpen(G) { return !!G.flags.murkaDead; },
+    tick(G){if(!G.flags.murkaDead&&!G.bossActive&&G.player.cx>99*T)G.runScript(S.L5_bossIntro());},
+      onBossDefeated(G, boss) { if (boss.type === 'murka' && !G.flags.murkaDead) G.runScript(S.L5_bossAfter()); },
+    objective:G=>G.flags.murkaDead?'Заберите изумруд и пройдите в ворота':G.bossActive?'Победите Мурку-Тень':'Пересеките овраг и выведите Мурку из укрытия'
+  });
+  journey(18,'Древний Корень','valley',109,(b,{gap,step,marks,ledges})=>{
+    gap(18,14);gap(64,16);step(37,6,4);step(46,7,8);step(55,6,4);
+    ledges([18,17,4],[25,15,4],[30,18,3],[64,17,3],[70,14,4],[76,17,4],[86,17,4]);
+    marks('c',14,34,62,84);marks('B',12,33,59,89,101);marks('x',9,82);b.put(56,11,'f');b.put(75,11,'f');
+  },{
+    actions:[point(96,20,'Спросить Шаманку о дочери',G=>G.runScript(S.L6_intro(),()=>{G.flags.rootAdvice=true;}),'rootAdvice',112)],
+    doorOpen:G=>!!G.flags.rootAdvice,objective:G=>G.flags.rootAdvice?exit:'Дойдите до Древнего Корня и поговорите с Шаманкой',
+    drawExtra(c,G){actor(c,G,'shaman',96,20);}
+  });
+  journey(19,'Одна в Техно-Коте','tech',112,(b,{gap,step,marks,ledges})=>{
+    gap(27,12);gap(73,16);step(44,5,4);step(51,6,7);
+    ledges([27,17,4],[34,16,3],[60,16,4],[74,17,4],[80,14,3],[86,17,4]);
+    for(const x of [20,68,96])b.col(x,0,19,'K');
+    marks('c',16,41,71,93);marks('B',5,24,66,99);marks('m',18,65,94);marks('x',42,101);
+    b.put(36,12,'f');b.put(84,11,'f');
+  },{
+    player:'daughter',intro:S.L7_intro,
+    actions:[point(10,20,'Спросить Уголька о кодах',G=>G.runScript(S.L7_mentorStart(),()=>{G.flags.mentorMet=true;}),'mentorMet'),
+      signal(103,20,'linkReady','Передать сигнал маме','Портал ответил!',true)],
+    doorOpen:G=>G.flags.mentorMet&&G.flags.linkReady,
+    objective:G=>!G.flags.mentorMet?'Подойдите к Угольку у первого шлюза':G.flags.linkReady?exit:'Взломайте шлюзы взглядом (L) и вызовите маму',
+    drawExtra(c,G){actor(c,G,'ugol',10,20);}
+  });
+
+  const byId = new Map(LEVELS.map(level=>[level.id,level]));
+  LEVELS.splice(0,LEVELS.length,...route.map(id=>byId.get(id)));
+  LEVELS.byId = id=>byId.get(id);
+  LEVELS.forEach((def,i)=>{
+    def.number=i+1;
+    def.chapter='Акт '+(i<7?'I':i<12?'II':i<16?'III':'IV')+' · '+def.number+'/'+LEVELS.length;
+    def.next=LEVELS[i+1]?.id;
+  });
 })();
 
 </script>
@@ -5076,7 +5197,7 @@ body.touch-on #joy-zone { left: 0; }
     UI.hideAllOverlays(); el['title-menu'].style.display = '';
     const has = BWC.Save.has(); el['btn-continue'].disabled = !has;
     const s = BWC.Save.load();
-    document.getElementById('save-info').textContent = has ? BWC.Levels.byId(s.level).name + '   ·   ◆ ' + s.emeralds + ' / 7   ·   ' + U.fmtTime(s.playTime) : '';
+    document.getElementById('save-info').textContent = has ? BWC.Levels.byId(s.level).number + ' · ' + BWC.Levels.byId(s.level).name + '   ·   ◆ ' + s.emeralds + ' / 7   ·   ' + U.fmtTime(s.playTime) : '';
     el.title.classList.remove('hidden');
   };
   UI.showPause = function () {
@@ -5360,7 +5481,15 @@ body.touch-on #joy-zone { left: 0; }
       ctx.save(); ctx.globalAlpha = U.clamp(a, 0, 1); txt(ctx, bt.text, 640, 250, 'italic bold 46px Georgia, "Times New Roman", serif', bt.color || '#ffd76a', 'center', 'rgba(8,4,20,.95)', 8); ctx.restore();
     }
     // ---- подсказка внизу ----
-    if (lvl.hints && !G2.train) {
+    const action=G2.actionAt(p);
+    if(action){
+      const label='E  ·  '+action.label;
+      ctx.save();ctx.font='bold 19px Segoe UI, Arial';
+      const w=ctx.measureText(label).width+42;
+      rr(ctx,640-w/2,626,w,42,10);ctx.fillStyle='#08182df2';ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle='#7ff4d0';ctx.stroke();
+      txt(ctx,label,640,654,ctx.font,'#fff4c4','center');ctx.restore();
+    } else if (lvl.hints && !G2.train) {
       for (const h of lvl.hints) { if (p.cx >= h.x1 && p.cx < h.x2 && (!h.yMax || p.y < h.yMax)) {
         ctx.save(); ctx.font = '15px "Segoe UI", Arial, sans-serif'; const w = ctx.measureText(h.text).width + 34; rr(ctx, 640 - w / 2, 678, w, 30, 15); ctx.fillStyle = 'rgba(8,5,20,.68)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,214,120,.28)'; ctx.lineWidth = 1; ctx.stroke(); txt(ctx, h.text, 640, 698, '15px "Segoe UI", Arial, sans-serif', '#e9defc', 'center'); ctx.restore(); break; } }
     }
@@ -5588,7 +5717,7 @@ body.touch-on #joy-zone { left: 0; }
   const $ = id => document.getElementById(id), I = B.Input;
   const options = B.options = { assist: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
   try { const data = JSON.parse(localStorage.getItem('bwc_options')); for (const k in options) if (typeof data?.[k] === 'boolean') options[k] = data[k]; } catch {}
-  const entries = [
+  const original = [
     'Я помню дверь посреди пустоты. Лев уже стоял в круге, а про выемки для камней даже не подумал. Я тогда ещё смеялась. Теперь у меня четыре лапы, в носу щекочет трава, и я никак не могу найти ту дверь.',
     'Снизу ущелье казалось узкой трещиной. А здесь между скалами хватает места, чтобы крылатый змей развернулся, не задев стен. Проверено. Едва успела пригнуть уши.',
     'Под лапой что-то щёлкнуло. Я отскочила, а в дальнем конце храма отозвалась другая плита. Попробую пройти ещё раз. На этот раз буду слушать.',
@@ -5597,6 +5726,25 @@ body.touch-on #joy-zone { left: 0; }
     '«Какое ещё испытание?! Она же котёнок!» Снежок сказал вслух то, что я боялась произнести. А малышка тем временем ушла на три шага вперёд. И ждала нас.',
     'Мы с дочкой одновременно подняли лапу к одной и той же отметине. Она засмеялась. Я тоже. Только я точно помню, что уже касалась этого камня, когда сама была маленькой.',
     'Я всё ещё слышу, как она сонно спрашивает: «Мама?» Если во тьме снова зазвучит этот голос, я узнаю его. Главное — успеть убрать когти.'
+  ];
+  const entries = [
+    original[0],
+    'Белый кот назвал меня Белой. Представляю, как бы он обрадовался, если бы я в ответ назвала его Сугробом.',
+    'У самой земли трава примята широкими полосами. Если Чудище разбежится, ему негде будет повернуть. Надо дождаться последнего мгновения.',
+    'Доски под лапами поют на разные голоса. Когда мост ещё был цел, дозорные зажигали огни на обеих опорах. Сегодня это сделаю я.',
+    original[1],
+    'На тропе повисли три капли. Я зажмурилась и открыла глаза снова. Под каждой из них проступили ступени.',
+    original[2],original[3],
+    'Земля задрожала. На стене крепости появилась тень огромной лапы. Я вспомнила, как Снежок учил меня слушать тетиву.',
+    'Я нашла место, откуда видно все огни деревни. Подвинусь немного. Вдвоём здесь тоже можно сесть.',
+    'В ледяном коридоре эхо моих шагов опережает меня. Кто-то внизу идёт точно так же, как я.',
+    'В лёд вмёрзла книга. На корешке два имени: Мурз и Майкл. Буквы незнакомые, а я почему-то могу их прочесть.',
+    original[4],
+    'Мы оставили дом Шаманки позади. Впереди, в овраге, вспыхивают два розовых глаза. Пускай она идёт за мной, подальше от колыбели.',
+    'Шаманка узнала меня по шагам. Я хотела сразу спросить про малышку, а когда открыла рот, не смогла вымолвить ни слова.',
+    original[5],
+    'Уголёк дал мне мамину книжку и велел записать всё важное. Важное: здесь даже двери умеют разговаривать. И я очень хочу домой.',
+    original[6],original[7]
   ];
   let G, origin, previous;
   function show(state) {
@@ -5615,17 +5763,20 @@ body.touch-on #joy-zone { left: 0; }
     origin = G.state; const s = origin === 'pause' ? G.save : B.Save.load() || B.Save.defaults();
     show('journal'); $('pages').replaceChildren();
     $('totals').textContent = '◆ ' + s.emeralds + ' / 7　 ·　' + B.U.fmtTime(s.playTime) + '　 ·　Потери: ' + s.deaths;
-    for (let i = 1; i <= entries.length; i++) {
-      const b = document.createElement('button'), def = B.Levels.byId(i);
-      b.disabled = i > s.level && !s.completed;
-      b.textContent = '0' + i + '　' + (b.disabled ? '· · ·' : def.name);
+    const current=B.Levels.byId(s.level).number;
+    for (const def of B.Levels) {
+      const i=def.number, b = document.createElement('button');
+      b.disabled = i > current && !s.completed;
+      b.textContent = String(i).padStart(2,'0') + '　' + (b.disabled ? '· · ·' : def.name);
       const select = () => {
-        for (const page of $('pages').children) page.classList.toggle('selected', page === b);
-        $('chapter-no').textContent = def.chapter + (s.best[i] ? '　 ·　' + B.U.fmtTime(s.best[i]) : '');
+        const list=$('pages');
+        if(b.offsetTop<list.scrollTop || b.offsetTop+b.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=b.offsetTop-list.clientHeight/2;
+        for (const page of list.children) page.classList.toggle('selected', page === b);
+        $('chapter-no').textContent = def.chapter + (s.best[def.id] ? '　 ·　' + B.U.fmtTime(s.best[def.id]) : '');
         $('place').textContent = def.name; $('memory').textContent = entries[i-1];
-        $('goal').textContent = origin === 'pause' && i === s.level ? G.objective : 'Помощь в бою продлевает защиту после удара и ускоряет восстановление маны.';
+        $('goal').textContent = origin === 'pause' && i === current ? G.objective : 'Помощь в бою продлевает защиту после удара и ускоряет восстановление маны.';
       };
-      b.onclick = b.onfocus = select; $('pages').append(b); if (i === s.level) select();
+      b.onclick = b.onfocus = select; $('pages').append(b); if (i === current) select();
     }
   }
   B.Menu = {
@@ -5707,6 +5858,7 @@ body.touch-on #joy-zone { left: 0; }
   function resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     const scale = Math.min(w / CFG.VIEW_W, h / CFG.VIEW_H);
+    G.phoneView = BWC.Input.isTouchDevice() && Math.min(w,h) <= 600;
     // Expand the canvas, not the pixels. Keep the 16:9 simulation and safe frame.
     const width = Math.ceil(w / scale / 2) * 2;
     if (canvas.width !== width) canvas.width = width;
@@ -5738,7 +5890,9 @@ body.touch-on #joy-zone { left: 0; }
 
   G.updateAmbient = function (dt) {
     G.time += dt;
-    document.getElementById('touch').classList.toggle('hidden', G.state !== 'play' || BWC.UI.scriptActive());
+    const hideTouch = G.state !== 'play' || BWC.UI.scriptActive();
+    if (hideTouch && BWC.Input.joy.active) BWC.Input.resetJoy();
+    document.getElementById('touch').classList.toggle('hidden', hideTouch);
     if (G.shakeT > 0) G.shakeT -= dt;
     if (G.hurtFlash > 0) G.hurtFlash -= dt;
     if (G.bigText.t > 0) G.bigText.t -= dt;
@@ -5767,7 +5921,7 @@ body.touch-on #joy-zone { left: 0; }
     G.after(0.4, () => {
       G.state = 'story'; BWC.UI.hideAllOverlays(); BWC.UI.fade(false);
       BWC.Audio.playMusic('temple', 0);
-      G.runScript(BWC.Story.prologue(), () => { G.startLevel(1, { intro: true }); });
+      G.runScript(BWC.Story.prologue(), () => { G.startLevel(BWC.Levels[0].id, { intro: true }); });
     });
   };
   G.continueGame = function () {
@@ -5794,6 +5948,7 @@ body.touch-on #joy-zone { left: 0; }
     const def = BWC.Levels.byId(id); if (!def) return;
     G.levelDef = def; G.levelId = id; G.levelTime = opts.respawn ? G.levelTime : opts.fromSave ? (G.save.elapsed || 0) : 0; G.deadT = 0; G.exiting = false; G.pendingFinal = false;
     G.save.level = id; G.flags = G.save.flags = G.flags || {};
+    G.interactBuffer=0;
     if (def.player === 'koto') G.save.abilities.flight = true;
     BWC.UI.hideAllOverlays(); BWC.UI.fade(false);
     G.buildLevel(opts);
@@ -5816,6 +5971,15 @@ body.touch-on #joy-zone { left: 0; }
       if (level === def.id && Number.isInteger(x) && Number.isInteger(y) && ['S','K'].includes(G.world.tileAt(x,y))) G.world.setTile(x,y,' ');
     }
     BWC.Ent.fromWorld(G, G.world);
+    G.actions = (def.actions || []).slice();
+    if (def.stones) G.world.specials.r.forEach((stone,i)=>{
+      G.actions.push({x:stone.x+16,y:stone.y+16,range:64,label:'Слушать камень',run(g){
+        g.whisper(def.stones[i%def.stones.length]); BWC.Audio.sfx('whisper');
+      }});
+    });
+    for(const door of G.world.doors) G.actions.push({
+      x:door.x+16,y:door.y-8,range:82,door:true,label:'Пройти в ворота',run:g=>g.tryDoor(door)
+    });
     const char = def.player || 'mother'; const cw = CFG.PLAYER[char].hitW;
     let cx, bottom, cpIdx = -1;
     if (opts && opts.cp && opts.cp.x && (opts.fromSave || opts.respawn)) { cx = opts.cp.x; bottom = opts.cp.y; cpIdx = opts.cp.idx !== undefined ? opts.cp.idx : -1; }
@@ -5848,20 +6012,21 @@ body.touch-on #joy-zone { left: 0; }
     G.save.best[def.id] = Math.min(G.save.best[def.id] || 1e9, G.levelTime);
     G.saveSnapshot();
     BWC.FX.ring(G.player.cx, G.player.cy, '#ffffff', 10, 160, 0.5, 6);
-    const nextId = def.id + 1;
-    const go = () => { G.exiting = false; G.startLevel(nextId >= 8 ? 8 : nextId, { intro: true }); };
+    const nextId = def.next;
+    const go = () => { G.exiting = false; G.startLevel(nextId, { intro: true }); };
     if (def.outro) {
       const st = def.outro(G);
       if (st && st.length) { G.state = 'story'; BWC.UI.fade(true); G.after(0.32, () => { BWC.UI.fade(false); G.runScript(st, go); }); return; }
     }
     go();
   };
-  G.gotoFinal = function () { G.pendingFinal = true; };
+  G.gotoFinal = function () { G.save.best[G.levelId] = G.levelTime; G.pendingFinal = true; };
   G.finishGame = function () { G.save.best[8] = G.levelTime; G.save.completed = true; G.flags.completed = true; G.saveSnapshot(); G.finishing = true; };
 
   // ================= СКРИПТЫ =================
   G.scriptBusy = function () { return BWC.UI.scriptActive(); };
   G.runScript = function (steps, onDone) {
+    G.interactBuffer=0;
     const level = G.levelId;
     BWC.UI.startScript(steps, () => {
       if (onDone) onDone();
@@ -5996,7 +6161,7 @@ body.touch-on #joy-zone { left: 0; }
     G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.hurtFlash = 0.36; BWC.Audio.sfx('hurt');
     if (G.train && G.train.type === 'bolts') {
       G.train.hits++;
-      if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.runScript(BWC.Story.L4_t2_fail()); }
+      if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_fail()); }
     }
   };
   G.onPlayerDeath = function (cause) { G.save.deaths++; G.saveSnapshot(); G.deadT = 0; G.shake(12); G.hitStopT = Math.max(G.hitStopT, 0.08); };
@@ -6046,24 +6211,27 @@ body.touch-on #joy-zone { left: 0; }
     BWC.Audio.sfx('teleport'); BWC.FX.ring(c.cx, c.cy, '#c9a8ff', 10, 90, 0.4, 5);
   };
   G.onCloneDefeated = function () { G.train = null; G.arenaLock = null; G.runScript(BWC.Story.L4_t1_done()); };
+  G.clearBolts = function () { for (const e of G.ents) if(e.kind==='projectile' && e.type==='bolt') e.dead=true; };
   G.startBoltTraining = function () {
     G.player.healFull();
+    G.player.x=39*T; G.player.y=20*T-G.player.h; G.player.vx=G.player.vy=0;
     G.train = { type: 'bolts', t: 0, dur: 11, hits: 0, maxHits: 2, cd: 0.6, snowX: 52 * T + 16, snowY: 16 * T };
     G.arenaLock = { x1: 32 * T, x2: 49 * T };
     G.objective = 'Уклоняйтесь от арбалетных стрел Снежка!';
     G.saveSnapshot();
   };
   G.startRuneTraining = function () {
+    G.player.healFull();
     const cells = G.levelDef.runeCells || [];
     for (const c of cells) if (G.world.tileAt(c[0], c[1]) === ' ') G.world.setTile(c[0], c[1], 'S');
     G.train = { type: 'runes' };
     G.objective = 'Зажгите три руны Изумрудной Вспышкой (L)!';
   };
   G.startCrystalWave = function () {
-    const s1 = new BWC.Ent.Shadow(114 * T + 3, 40 * T), s2 = new BWC.Ent.Shadow(124 * T + 3, 41 * T);
+    const s1 = new BWC.Ent.Shadow(112 * T + 3, 43 * T), s2 = new BWC.Ent.Shadow(121 * T + 3, 44 * T);
     G.ents.push(s1, s2);
     G.train = { type: 'crystal', ids: [s1.id, s2.id] };
-    G.arenaLock = { x1: 70 * T, x2: 147 * T };
+    G.arenaLock = { x1: 96 * T, x2: 134 * T };
     BWC.Audio.setIntensity(1); BWC.Audio.sfx('whisper');
     G.objective = 'Отбейте теней Техно-Кота!';
   };
@@ -6082,22 +6250,37 @@ body.touch-on #joy-zone { left: 0; }
         tr.cd = Math.max(0.44, 0.92 - tr.t * 0.045);
         const sx = tr.snowX - 14, sy = tr.snowY - 42, tx = p.cx + p.vx * 0.16, ty = p.cy;
         const a = Math.atan2(ty - sy, tx - sx), sp = 320 + Math.min(60, tr.t * 5);
-        BWC.Ent.spawnProjectile(G, { x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, dmg: 1, owner: 'enemy', type: 'bolt', color: 'cyan', life: 3 });
+        BWC.Ent.spawnProjectile(G, { x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, dmg: 1, owner: 'enemy', type: 'bolt', color: 'cyan', life: 3, ignoreWalls: true });
         BWC.Audio.sfx('shoot'); BWC.FX.burst(sx, sy, 'cyan', 5, 80, { r: 5, life: 0.2 });
       }
-      if (tr.t >= tr.dur) { G.train = null; G.arenaLock = null; p.healFull(); G.runScript(BWC.Story.L4_t2_done()); }
+      if (tr.t >= tr.dur) { G.train = null; G.arenaLock = null; p.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_done()); }
     } else if (tr.type === 'crystal') {
       if (G.countCrystalShadows() === 0) { G.train = null; G.arenaLock = null; BWC.Audio.setIntensity(0); G.runScript(BWC.Story.L4_transform()); }
     }
   };
 
   // ================= ВЗАИМОДЕЙСТВИЕ =================
+  // The hint, touch button and all input devices share this exact target.
+  G.actionAt = function (p) {
+    if (!p || !p.alive || G.state!=='play' || G.scriptBusy() || G.exiting || G.train) return null;
+    if (G.bossActive) {
+      const boss=G.boss;
+      if(boss.type==='lion' && boss.canHug(p))return {label:'Обнять дочь',run:g=>boss.tryHug(g)};
+      return null;
+    }
+    let nearest=null,dist=Infinity;
+    for(const a of G.actions){
+      if(a.done && G.flags[a.done])continue;
+      const d=Math.hypot(p.cx-a.x,p.cy-a.y);
+      if(d<=a.range && d<dist){nearest=a;dist=d;}
+    }
+    return nearest;
+  };
   G.tryInteract = function (p) {
-    if (BWC.UI.scriptActive() || !p.alive) return;
-    const W = G.world;
-    for (const d of W.doors) { const rc = { x: d.x - 22, y: d.y - 60, w: 76, h: 92 }; if (U.aabb(p, rc)) { G.tryDoor(d); return; } }
-    const b = G.boss; if (b && b.type === 'lion' && b.phase === 3) { if (b.tryHug(G)) return; }
-    if (G.levelDef.onInteract && G.levelDef.onInteract(G)) return;
+    const action=G.actionAt(p);
+    if(action){action.run(G);return true;}
+    if(p.alive && !G.scriptBusy()) G.whisper(G.train?'Испытание ещё идёт':G.bossActive?'Подойдите ближе':'Рядом нет действия');
+    return false;
   };
   G.tryDoor = function (d) {
     if (G.isDoorOpen(G.world, d)) {
@@ -6107,7 +6290,7 @@ body.touch-on #joy-zone { left: 0; }
         return;
       }
       if (G.exiting) return; BWC.Audio.sfx('door'); G.exitLevel(); }
-    else { BWC.Audio.sfx('nomana'); BWC.FX.text(d.x + 16, d.y - 72, 'Дверь запечатана…', '#ffd76a', true); }
+    else { BWC.Audio.sfx('nomana'); BWC.FX.text(d.x + 16, d.y - 72, 'Сначала выполните цель уровня', '#ffd76a', true); }
   };
   G.isDoorOpen = function (W, d) { return G.levelDef.doorOpen ? !!G.levelDef.doorOpen(G) : true; };
   G.onPlatePressed = function (pl) {
@@ -6151,9 +6334,13 @@ body.touch-on #joy-zone { left: 0; }
     BWC.FX.update(dt);
     if (!p.alive) { G.deadT += dt; if (G.deadT > 1.15 && G.state === 'play') G.showGameOver(); }
   };
+  // Zoom the world only. Keep the entire arena visible during locked encounters.
+  G.viewZoom = () => G.phoneView && !G.levelDef?.isFinal && !G.arenaLock ? 1.17 : 1;
   G.updateCamera = function (dt) {
     const W = G.world, p = G.player; if (!W || !p) return;
+    const zoom=G.viewZoom();
     const maxX = Math.max(0, W.pw - 1280), maxY = Math.max(0, W.ph - 720);
+    const insetX=Math.min(0,(canvas.width/zoom-1280)/2), insetY=(720/zoom-720)/2;
     let tx, ty;
     if (G.levelDef.isFinal) { tx = 0; ty = 0; }
     else {
@@ -6161,10 +6348,10 @@ body.touch-on #joy-zone { left: 0; }
       if (a && (a.x2 - a.x1) <= 1230) tx = (a.x1 + a.x2) / 2 - 640; else tx = p.cx + p.facing * 40 - 640;
       ty = p.cy - 360 + (p.vy > 300 ? 36 : 0);
     }
-    tx = U.clamp(tx, 0, maxX); ty = U.clamp(ty, 0, maxY);
+    tx = U.clamp(tx, insetX, maxX-insetX); ty = U.clamp(ty, insetY, maxY-insetY);
     const k = 1 - Math.exp(-7.5 * dt);
-    G.camera.x = U.clamp(G.camera.x + (tx - G.camera.x) * k, 0, maxX);
-    G.camera.y = U.clamp(G.camera.y + (ty - G.camera.y) * k, 0, maxY);
+    G.camera.x = U.clamp(G.camera.x + (tx - G.camera.x) * k, insetX, maxX-insetX);
+    G.camera.y = U.clamp(G.camera.y + (ty - G.camera.y) * k, insetY, maxY-insetY);
   };
 
   // ================= ОТРИСОВКА =================
@@ -6188,16 +6375,27 @@ body.touch-on #joy-zone { left: 0; }
     const W = G.world, p = G.player, def = G.levelDef; if (!W || !p) return;
     const sh = G.shakeT > 0 ? G.shakeMag * Math.max(0, G.shakeT / 0.25) : 0;
     const sx = sh ? (Math.random() * 2 - 1) * sh : 0, sy = sh ? (Math.random() * 2 - 1) * sh : 0;
-    const width = ctx.canvas.width, extra = (width-CFG.VIEW_W)/2;
-    // Keep arena coordinates and collision bounds independent of aspect ratio.
-    const left = W.pw < width ? (W.pw-width)/2 : U.clamp(G.camera.x-extra,0,W.pw-width);
-    const camX = Math.round(def.isFinal ? -extra : left), camY = Math.round(G.camera.y);
-    BWC.Art.drawBackground(ctx, W.theme, camX, camY);
-    BWC.Light.air(ctx, G, camX);
-    ctx.save(); ctx.translate(-camX + sx, -camY + sy);
-    W.drawStatic(ctx, camX, camY, G.time, G.vision);
+    const width=ctx.canvas.width, zoom=G.viewZoom();
+    const viewW=width/zoom, viewH=CFG.VIEW_H/zoom, extra=(viewW-CFG.VIEW_W)/2;
+    const left=W.pw<viewW ? (W.pw-viewW)/2 : U.clamp(G.camera.x-extra,0,W.pw-viewW);
+    const top=U.clamp(G.camera.y+(CFG.VIEW_H-viewH)/2,0,Math.max(0,W.ph-viewH));
+    const camX=Math.round(def.isFinal ? -extra : left), camY=Math.round(top);
+    BWC.Art.drawBackground(ctx,W.theme,camX,camY,viewW,viewH);
+    BWC.Light.air(ctx,G,camX);
+    ctx.save();ctx.scale(zoom,zoom);ctx.translate(-camX+sx,-camY+sy);
+    W.drawStatic(ctx,camX,camY,G.time,G.vision,viewW,viewH);
     if (def.drawExtra) { try { def.drawExtra(ctx, G); } catch (e) { console.error('drawExtra', e); } }
-    W.drawProps(ctx, G.time, camX, camY);
+    W.drawProps(ctx,G.time,camX,camY,viewW,viewH);
+    if(!G.bossActive && !G.train) for(const a of G.actions){
+      if(a.door || (a.done && G.flags[a.done]))continue;
+      if(a.beacon){
+        BWC.Art.drawGlow(ctx,'gold',a.x,a.y,44,.48);
+        ctx.drawImage(BWC.Art.SPR.rune[0],a.x-16,a.y-16);
+      }
+      const y=Math.round(a.y-(a.beacon?40:76)+Math.sin(G.time*3)*3);
+      ctx.save();ctx.translate(a.x,y);ctx.rotate(Math.PI/4);
+      ctx.fillStyle='#201633';ctx.fillRect(-7,-7,14,14);ctx.fillStyle='#ffe293';ctx.fillRect(-5,-5,10,10);ctx.restore();
+    }
     if (G.partnerChar) G.drawPartner(ctx);
     for (const e of G.ents) { if (!e.dead) { try { e.draw(ctx, G); } catch (e2) { console.error('entity draw', e.kind, e2); } } }
     BWC.Light.combat(ctx, G);
@@ -6210,7 +6408,7 @@ body.touch-on #joy-zone { left: 0; }
     if (G.hurtFlash > 0 && !BWC.options.calm) { ctx.save(); ctx.fillStyle = 'rgba(255,40,70,' + (G.hurtFlash * 0.48).toFixed(3) + ')'; ctx.fillRect(0, 0, width, 720); ctx.restore(); }
     if (G.state === 'play' || G.state === 'pause' || G.state === 'gameover' || (G.state === 'controls' && G.controlsFrom === 'pause')) BWC.UI.drawHUD(ctx, G);
     // подсказка взаимодействия на тач-устройствах
-    if (BWC.Input.setInteractBtn) { const show = G.state === 'play' && (G.canSwap() || p.char !== 'mother' || (G.boss && G.boss.type === 'lion' && G.boss.phase === 3) || !!def.onInteract); BWC.Input.setInteractBtn(show); }
+    BWC.Input.setInteractBtn(!!G.actionAt(p));
   };
 
   // ================= ОТЛАДКА =================

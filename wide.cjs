@@ -35,7 +35,7 @@ const {pathToFileURL}=require('node:url');
             let furthest=0;
             const world=g.world,draw=world.getChunk;
             world.getChunk=function(x,y){furthest=Math.max(furthest,x);return draw.call(this,x,y)};
-            g.render(.016);if(furthest<Math.floor((canvas.width-1)/512))throw Error('missing terrain');
+            g.render(.016);if(furthest<Math.floor((canvas.width/g.viewZoom()-1)/512))throw Error('missing terrain');
           }
           return canvas.width;
         });

@@ -56,7 +56,7 @@
     UI.hideAllOverlays(); el['title-menu'].style.display = '';
     const has = BWC.Save.has(); el['btn-continue'].disabled = !has;
     const s = BWC.Save.load();
-    document.getElementById('save-info').textContent = has ? BWC.Levels.byId(s.level).name + '   ·   ◆ ' + s.emeralds + ' / 7   ·   ' + U.fmtTime(s.playTime) : '';
+    document.getElementById('save-info').textContent = has ? BWC.Levels.byId(s.level).number + ' · ' + BWC.Levels.byId(s.level).name + '   ·   ◆ ' + s.emeralds + ' / 7   ·   ' + U.fmtTime(s.playTime) : '';
     el.title.classList.remove('hidden');
   };
   UI.showPause = function () {
@@ -340,7 +340,15 @@
       ctx.save(); ctx.globalAlpha = U.clamp(a, 0, 1); txt(ctx, bt.text, 640, 250, 'italic bold 46px Georgia, "Times New Roman", serif', bt.color || '#ffd76a', 'center', 'rgba(8,4,20,.95)', 8); ctx.restore();
     }
     // ---- подсказка внизу ----
-    if (lvl.hints && !G2.train) {
+    const action=G2.actionAt(p);
+    if(action){
+      const label='E  ·  '+action.label;
+      ctx.save();ctx.font='bold 19px Segoe UI, Arial';
+      const w=ctx.measureText(label).width+42;
+      rr(ctx,640-w/2,626,w,42,10);ctx.fillStyle='#08182df2';ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle='#7ff4d0';ctx.stroke();
+      txt(ctx,label,640,654,ctx.font,'#fff4c4','center');ctx.restore();
+    } else if (lvl.hints && !G2.train) {
       for (const h of lvl.hints) { if (p.cx >= h.x1 && p.cx < h.x2 && (!h.yMax || p.y < h.yMax)) {
         ctx.save(); ctx.font = '15px "Segoe UI", Arial, sans-serif'; const w = ctx.measureText(h.text).width + 34; rr(ctx, 640 - w / 2, 678, w, 30, 15); ctx.fillStyle = 'rgba(8,5,20,.68)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,214,120,.28)'; ctx.lineWidth = 1; ctx.stroke(); txt(ctx, h.text, 640, 698, '15px "Segoe UI", Arial, sans-serif', '#e9defc', 'center'); ctx.restore(); break; } }
     }

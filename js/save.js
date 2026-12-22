@@ -7,7 +7,7 @@
 
   S.defaults = function () {
     return {
-      v: 1, progressRevision: 1, started: false, level: 1, flags: {},
+      v: 1, progressRevision: 2, started: false, level: BWC.Levels[0].id, flags: {},
       cp: { x: 0, y: 0, idx: 0 },
       abilities: { vision: false, doubleJump: false, flash: false, emeraldDash: false, gaze: false, swap: false, flight: false },
       emeralds: 0, deaths: 0, completed: false, transformed: false, best: {}, playTime: 0, unlockedChapters: []
@@ -23,7 +23,8 @@
     out.abilities = Object.assign(S.defaults().abilities, s.abilities || {});
     out.flags = (s.flags && typeof s.flags === 'object') ? s.flags : {};
     out.cp = Object.assign({ x: 0, y: 0, idx: 0 }, s.cp || {});
-    out.level = Math.max(1, Math.min(8, parseInt(out.level, 10) || 1));
+    const id = Number(s.level);
+    out.level = BWC.Levels.byId(id) ? id : BWC.Levels[0].id;
     out.emeralds = Math.max(0, Math.min(7, parseInt(out.emeralds, 10) || 0));
     out.deaths = parseInt(out.deaths, 10) || 0;
     out.best = (s.best && typeof s.best === 'object') ? s.best : {};
@@ -39,7 +40,22 @@
       f.cps = out.cp.idx >= 0 && out.cp.x ? [out.level + ':' + out.cp.idx] : [];
       if (Array.isArray(f.broken)) f.broken = f.broken.map(k => out.level + ',' + k);
     }
-    out.progressRevision = 1;
+    if (!(s.progressRevision >= 2)) {
+      // Old maps 4 and 5 were split. Never spawn inside their former terrain.
+      const old=out.level;
+      if(old===1 && !f.ugolMet && !f.beastDead) out.level=9;
+      if(old===1 && f.ugolMet && !f.beastDead && out.cp.idx<0) out.level=10;
+      if(old===4) {
+        out.level=f.crystalDone || f.romance ? 4 : f.echoDead ? 15 : f.t1&&f.t2&&f.t3 ? 14 : 13;
+      }
+      if(old===5 && !f.shamanMet && !f.murkaDead)out.level=17;
+      if(old!==out.level || old===4 || old===5){
+        out.cp={x:0,y:0,idx:-1};out.elapsed=0;
+        f.cps=(Array.isArray(f.cps)?f.cps:[]).filter(k=>!String(k).startsWith(old+':'));
+        f.broken=(Array.isArray(f.broken)?f.broken:[]).filter(k=>!String(k).startsWith(old+','));
+      }
+    }
+    out.progressRevision = 2;
     out.emeralds = Math.min(7, f.taken.filter(k => k.startsWith('E:')).length);
     out.completed = !!out.completed; out.transformed = !!out.transformed; out.started = !!out.started;
     return out;

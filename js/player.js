@@ -63,9 +63,15 @@
       if (I.pressed('vision') && this.hasVision()) G.toggleVision();
       if (I.pressed('swap') && G.canSwap()) G.swapCharacter();
       if (I.pressed('special') && this.state !== 'hurt') this.trySpecial(fly);
-      if (I.pressed('interact')) {
-        G.tryInteract(this);
-        if (G.player !== this || G.state !== 'play' || G.scriptBusy()) return;
+      // Accept a tap just before reaching an action. Never carry a tap into a new map.
+      if (I.pressed('interact')) G.interactBuffer = .14;
+      if (G.interactBuffer > 0) {
+        G.interactBuffer = Math.max(0, G.interactBuffer-dt);
+        if (G.actionAt(this) || !G.interactBuffer) {
+          G.interactBuffer=0;
+          G.tryInteract(this);
+          if (G.player !== this || G.state !== 'play' || G.scriptBusy()) return;
+        }
       }
 
       // ===== РЫВОК =====

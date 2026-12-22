@@ -69,7 +69,7 @@
   I.isTouchDevice = function () { return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches); };
   I.setTouchVisible = function (on) {
     document.body.classList.toggle('touch-on', !!on);
-    if (!on) { I.joy.x = 0; I.joy.y = 0; I.joy.active = false; const b = document.getElementById('joy-base'); if (b) b.classList.remove('active'); }
+    if (!on) I.resetJoy?.();
   };
   function setupTouch() {
     try { I.touchOpt = localStorage.getItem('bwc_touch_opt') || 'auto'; } catch (e) { I.touchOpt = 'auto'; }
@@ -77,21 +77,40 @@
     apply(); I.applyTouchOpt = apply;
     const zone = document.getElementById('joy-zone'), base = document.getElementById('joy-base'), knob = document.getElementById('joy-knob');
     if (!zone) return;
-    let joyId = null, ox = 0, oy = 0; const R = 44;
-    const setJoy = (e) => {
-      let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > R) { dx = dx / d * R; dy = dy / d * R; }
-      knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
-      const nx = dx / R, ny = dy / R; I.joy.x = Math.abs(nx) > 0.22 ? nx : 0; I.joy.y = Math.abs(ny) > 0.22 ? ny : 0; I.joy.active = true;
+    let joyId = null, ox = 0, oy = 0, radius = 40;
+    const clamp = (value,min,max) => Math.max(min, Math.min(value,max));
+    function setJoy(e) {
+      const x=e.clientX-ox, y=e.clientY-oy, length=Math.max(radius,Math.hypot(x,y));
+      const nx=x/length, ny=y/length;
+      knob.style.transform='translate(-50%, -50%) translate('+nx*radius+'px,'+ny*radius+'px)';
+      I.joy.x=Math.abs(nx)>.22?nx:0; I.joy.y=Math.abs(ny)>.22?ny:0;
+    }
+    I.resetJoy = () => {
+      if (joyId!==null && zone.hasPointerCapture(joyId)) zone.releasePointerCapture(joyId);
+      joyId=null; I.joy.x=I.joy.y=0; I.joy.active=false;
+      base.classList.remove('active');base.style.left='';base.style.top='';knob.style.transform='';
     };
-    zone.addEventListener('pointerdown', e => {
-      if (joyId !== null) return; e.preventDefault(); joyId = e.pointerId; ox = e.clientX; oy = e.clientY;
-      base.style.left = ox + 'px'; base.style.top = oy + 'px'; base.classList.add('active'); try { zone.setPointerCapture(e.pointerId); } catch (err) { }
-      if (I.touchOpt === 'auto') I.setTouchVisible(true); if (BWC.Audio) BWC.Audio.unlock(); setJoy(e);
+    zone.addEventListener('pointerdown', e=>{
+      if(joyId!==null)return;
+      e.preventDefault();joyId=e.pointerId;
+      const area=zone.getBoundingClientRect(), stick=base.getBoundingClientRect();
+      const half=stick.width/2, cx=stick.left+half, cy=stick.top+half;
+      radius=half*.56;
+      // Use the visible stick when touched directly, otherwise float to the finger.
+      const anchored=Math.hypot(e.clientX-cx,e.clientY-cy)<=half;
+      ox=anchored?cx:e.clientX;oy=anchored?cy:e.clientY;
+      // Only the artwork is clamped. An edge touch must not move the player by itself.
+      base.style.left=clamp(ox-area.left,half,area.width-half)+'px';
+      base.style.top=clamp(oy-area.top,half,area.height-half)+'px';
+      base.classList.add('active');I.joy.active=true;
+      zone.setPointerCapture(joyId);BWC.Audio?.unlock();setJoy(e);
     });
-    zone.addEventListener('pointermove', e => { if (e.pointerId !== joyId) return; e.preventDefault(); setJoy(e); });
-    const endJoy = e => { if (e.pointerId !== joyId) return; joyId = null; I.joy.x = 0; I.joy.y = 0; I.joy.active = false; base.classList.remove('active'); knob.style.transform = 'translate(-50%, -50%)'; };
-    zone.addEventListener('pointerup', endJoy); zone.addEventListener('pointercancel', endJoy); zone.addEventListener('lostpointercapture', endJoy);
-    window.addEventListener('blur', () => { joyId = null; base.classList.remove('active'); });
+    zone.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e);});
+    for(const event of ['pointerup','pointercancel','lostpointercapture']){
+      zone.addEventListener(event,e=>{if(e.pointerId===joyId)I.resetJoy();});
+    }
+    window.addEventListener('blur',I.resetJoy);
+    window.addEventListener('resize',I.resetJoy);
 
     document.querySelectorAll('#touch-btns .tbtn').forEach(btn => {
       const act = btn.getAttribute('data-t');

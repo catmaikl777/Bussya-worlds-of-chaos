@@ -18,8 +18,8 @@ const {pathToFileURL}=require('node:url');
       const sheet=document.createElement('canvas');sheet.width=1280;sheet.height=1440;
       const c=sheet.getContext('2d');c.imageSmoothingEnabled=false;
       const exportFrame=(key,canvas)=>{images[key]=canvas.toDataURL('image/jpeg',.92).split(',')[1]};
-      for(let n=1;n<=8;n++){
-        g.debug.jump(n);g.time=2.5;
+      for(const [i,id] of [9,2,3,4,17,6,19,8].entries()){
+        const n=i+1;g.debug.jump(id);g.time=2.5;
         for(let j=0;j<25;j++)g.stepGame(1/60);
         g.render(1/60);
         if(n===1)exportFrame('forest',src);
@@ -27,7 +27,7 @@ const {pathToFileURL}=require('node:url');
       }
       exportFrame('worlds',sheet);
       sheet.height=720;
-      for(const [i,[n,boss]] of [[1,'beast'],[4,'echo'],[5,'murka'],[8,'lion']].entries()){
+      for(const [i,[n,boss]] of [[1,'beast'],[14,'echo'],[5,'murka'],[8,'lion']].entries()){
         g.debug.jump(n);g.startBoss(boss);const b=g.boss;
         if(!b)throw Error('No boss '+boss);
         g.player.x=b.cx-205;g.player.y=g.levelDef.bossArena.y2-g.player.h-4;
@@ -35,7 +35,12 @@ const {pathToFileURL}=require('node:url');
         g.updateCamera(1);g.shakeT=0;g.bigText.t=0;g.render(1/60);
         c.drawImage(src,i%2*640,Math.floor(i/2)*360,640,360);
       }
-      exportFrame('bosses',sheet);return images;
+      exportFrame('bosses',sheet);
+      for (const [i,[id,x,y]] of [[9,70,20],[10,85,20],[13,32,20],[4,104,46]].entries()) {
+        g.debug.jump(id);g.player.x=x*32;g.player.y=y*32-g.player.h;g.updateCamera(1);g.render(1/60);
+        c.drawImage(src,i%2*640,Math.floor(i/2)*360,640,360);
+      }
+      exportFrame('encounters',sheet);return images;
     });
     for(const [name,data] of Object.entries(images))fs.writeFileSync('preview/'+name+'.jpg',Buffer.from(data,'base64'));
   }finally{await browser.close()}

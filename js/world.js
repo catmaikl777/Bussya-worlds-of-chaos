@@ -148,15 +148,15 @@
       }
       this.chunks.set(key, cv); return cv;
     }
-    drawStatic(ctx, camX, camY, time, vision) {
-      const c0x = Math.floor(camX / CS), c1x = Math.floor((camX + ctx.canvas.width) / CS), c0y = Math.floor(camY / CS), c1y = Math.floor((camY + 720) / CS);
+    drawStatic(ctx, camX, camY, time, vision, viewW, viewH) {
+      const c0x = Math.floor(camX / CS), c1x = Math.floor((camX + viewW) / CS), c0y = Math.floor(camY / CS), c1y = Math.floor((camY + viewH) / CS);
       for (let cy = c0y; cy <= c1y; cy++) for (let cx = c0x; cx <= c1x; cx++) {
         if (cx < 0 || cy < 0 || cx * CS >= this.pw || cy * CS >= this.ph) continue;
         ctx.drawImage(this.getChunk(cx, cy), cx * CS, cy * CS);
       }
       // скрытые платформы
-      const tx0 = Math.max(0, Math.floor(camX / T) - 1), tx1 = Math.min(this.w - 1, Math.floor((camX + ctx.canvas.width) / T) + 1);
-      const ty0 = Math.max(0, Math.floor(camY / T) - 1), ty1 = Math.min(this.h - 1, Math.floor((camY + 720) / T) + 1);
+      const tx0 = Math.max(0, Math.floor(camX / T) - 1), tx1 = Math.min(this.w - 1, Math.floor((camX + viewW) / T) + 1);
+      const ty0 = Math.max(0, Math.floor(camY / T) - 1), ty1 = Math.min(this.h - 1, Math.floor((camY + viewH) / T) + 1);
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
         const ch = this.grid[ty][tx];
         if (ch === '#' && ty > 0 && this.def.map[ty-1][tx] === ' ') BWC.Light.verge(ctx,this.theme,tx,ty,time);
@@ -173,10 +173,10 @@
       ctx.restore();
     }
     _rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-    drawProps(ctx, time, camX, camY) {
+    drawProps(ctx, time, camX, camY, viewW, viewH) {
       const A = BWC.Art;
       for (const p of this.props) {
-        if (p.x < camX - 80 || p.x > camX + ctx.canvas.width + 80 || p.y < camY - 80 || p.y > camY + 800) continue;
+        if (p.x < camX - 80 || p.x > camX + viewW + 80 || p.y < camY - 80 || p.y > camY + viewH + 80) continue;
         const cx = p.x + 16, cy = p.y + 14, fl = Math.sin(time * 9 + p.tx * 1.7) * 2;
         // чаша-жаровня / фонарь
         const col = this.theme === 'night' ? '#ffc857' : (this.theme === 'tech' ? '#3ff2ff' : (this.theme === 'void' ? '#ff4d6a' : (this.theme === 'crystal' ? '#c9a8ff' : (this.theme === 'valley' ? '#5fe0ff' : '#ffb347'))));

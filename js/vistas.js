@@ -192,15 +192,15 @@
     return cv;
   }
   let active,planes;
-  B.Art.drawBackground=function(ctx,theme,x,y){
+  B.Art.drawBackground=function(ctx,theme,x,y,viewW,viewH){
     const width=ctx.canvas.width, half=width/2;
     if(theme!==active || planes[0].width!==half){
       planes=[0,1,2,3].map(d=>paint(theme,half+d*194,360+d*29,d));
       active=theme;
     }
     const world=B.Game.world;
-    const u=B.U.clamp(x/Math.max(1,world.pw-width),0,1);
-    const v=B.U.clamp(y/Math.max(1,world.ph-720),0,1);
+    const u=B.U.clamp(x/Math.max(1,world.pw-viewW),0,1);
+    const v=B.U.clamp(y/Math.max(1,world.ph-viewH),0,1);
     for(const layer of planes){
       const dx=Math.min(Math.max(0,x)*.42,(layer.width-half)*u),dy=Math.min(y*.25,(layer.height-360)*v);
       ctx.drawImage(layer,r(dx),r(dy),half,360,0,0,width,720);

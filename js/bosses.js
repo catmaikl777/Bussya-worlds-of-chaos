@@ -25,8 +25,13 @@
       if (this.hp <= 0) { this.hp = 0; this.startDeath(G); } else this.onHpChange(G);
       return true;
     }
+    // Keep the last facing when centres overlap. Only call between attacks.
+    face(p) {
+      const dx = p.cx - this.cx;
+      if (Math.abs(dx) > 10) this.facing = Math.sign(dx);
+    }
     onHpChange(G) { }
-    startDeath(G) { if (this.state === 'dying') return; this.setState('dying'); this.invuln = true; this.vx = 0; BWC.Audio.sfx('bossDown'); G.shake(16); G.hitStop(0.12); }
+    startDeath(G) { if (this.state === 'dying') return; this.setState('dying'); this.invuln = true; this.contactDmg = 0; this.vx = 0; BWC.Audio.sfx('bossDown'); G.shake(16); G.hitStop(0.12); }
     die(G) { if (this.dead) return; this.dead = true; BWC.FX.burst(this.cx, this.cy, this.fxColor, 40, 340, { r: 11, life: 0.8 }); BWC.FX.ring(this.cx, this.cy, '#ffffff', 20, 220, 0.6, 8); G.shake(18); G.onBossDefeated(this); }
     clampArena(m) { if (!this.arena) return; this.x = U.clamp(this.x, this.arena.x1 + m, this.arena.x2 - this.w - m); }
     drawFlashCtx(ctx, spr, dx, dy, flip) { if (this.flashT > 0) { ctx.save(); ctx.globalAlpha = 0.85; if (flip) { ctx.translate(dx + spr.width, dy); ctx.scale(-1, 1); ctx.drawImage(BWC.Art.whiteOf(spr), 0, 0); } else ctx.drawImage(BWC.Art.whiteOf(spr), dx, dy); ctx.restore(); } }
@@ -34,7 +39,7 @@
 
   // ================= 1. ЗЕЛЁНОЕ ЧУДИЩЕ =================
   class BeastBoss extends Boss {
-    constructor(x, feetY) { super('beast', x - 29, feetY - 74); this.dir = 1; this.targetX = x; this.tele = 0; this.teleType = ''; this.attackCount = 0; this.fxColor = 'green'; }
+    constructor(x, feetY) { super('beast', x - 29, feetY - 74); this.dir = this.facing; this.targetX = x; this.tele = 0; this.teleType = ''; this.attackCount = 0; this.fxColor = 'green'; }
     enraged() { return this.hp <= this.maxHp * 0.5; }
     update(dt, G) {
       this.tick(dt); const p = G.player, W = G.world, A_ = this.arena;
@@ -44,20 +49,24 @@
         if (this.stateT > 1.3) { this.die(G); } return;
       }
       this.contactDmg = 0;
-      const dx = p.cx - this.cx; this.dir = dx >= 0 ? 1 : -1; this.facing = this.dir;
       if (this.state === 'idle') {
+        // Commit to the direction shown by the warning, even when hit mid-charge.
+        this.face(p);
+        this.dir = this.facing;
         this.vx = U.approach(this.vx, 0, 1400 * dt); this.vy = Math.min(820, this.vy + 1750 * dt); W.moveBody(this, dt, false, { noWallCheck: true }); this.clampArena(10);
         if (this.stateT > (this.enraged() ? 0.42 : 0.68)) {
           this.attackCount++;
-          const dist = Math.abs(dx);
+          const dist = Math.abs(p.cx - this.cx);
           if (dist < 120 && this.attackCount % 3 === 0) this.beginTele('swipe', 0.32);
-          else if (this.attackCount % 2 === 1) this.beginTele('jump', 0.36);
+          else if (this.attackCount % 2 === 1) {
+            this.targetX = U.clamp(p.cx, A_.x1 + 70, A_.x2 - 70);
+            this.beginTele('jump', 0.36);
+          }
           else this.beginTele('charge', this.enraged() ? 0.42 : 0.55);
         }
       } else if (this.state === 'tele') {
         this.vx = 0; this.vy = Math.min(820, this.vy + 1750 * dt); W.moveBody(this, dt, false, { noWallCheck: true });
-        if (this.teleType === 'jump') this.targetX = U.clamp(p.cx, A_.x1 + 70, A_.x2 - 70);
-        if (this.stateT >= this.tele) this.launch(G, p);
+        if (this.stateT >= this.tele) this.launch();
       } else if (this.state === 'charge') {
         this.contactDmg = 1; this.vx = this.dir * (this.enraged() ? 420 : 350); this.vy = Math.min(820, this.vy + 1750 * dt);
         W.moveBody(this, dt, false, { noWallCheck: true });
@@ -88,8 +97,7 @@
       }
     }
     beginTele(type, time) { this.teleType = type; this.tele = time; this.setState('tele'); this.didHit = false; }
-    launch(G, p) {
-      const A_ = this.arena;
+    launch() {
       if (this.teleType === 'jump') {
         this.setState('jump'); const g = 1900, tFly = 0.72; this.vy = -g * tFly / 2; this.vx = (this.targetX - this.cx) / tFly;
       } else if (this.teleType === 'charge') { this.setState('charge'); this.vx = this.dir * 350; }
@@ -203,7 +211,7 @@
         this.fade = Math.min(1, this.fade + dt * 5); this.face(p);
         if (this.stateT >= 0.26) { this.setState('cast'); this.nextAct = this.pattern % 2 === 0 ? 'claw' : 'fan'; this.pattern++; }
       } else if (this.state === 'cast') {
-        this.face(p); const tele = this.phase >= 3 ? 0.34 : 0.46;
+        const tele = this.phase >= 3 ? 0.34 : 0.46;
         if (this.stateT >= tele && !this.didHit) {
           this.didHit = true;
           if (this.nextAct === 'claw') this.doClaw(G, p); else this.doFan(G, p);
@@ -222,7 +230,6 @@
       this.x = nx - this.w / 2; this.y = this.groundY - this.h; this.invuln = false; this.fade = 0;
       BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 8, 60, 0.3, 4);
     }
-    face(p) { this.facing = p.cx >= this.cx ? 1 : -1; }
     doClaw(G, p) {
       BWC.Audio.sfx('attack'); const n = this.phase >= 3 ? 3 : (this.phase >= 2 ? 2 : 1);
       const xs = [p.cx]; if (n >= 2) xs.push(p.cx + (p.cx < (this.arena.x1 + this.arena.x2) / 2 ? 1 : -1) * 150); if (n >= 3) xs.push(p.cx - (p.cx < (this.arena.x1 + this.arena.x2) / 2 ? 1 : -1) * 150);
@@ -346,9 +353,13 @@
         }
       }
     }
+    canHug(p) {
+      const il=this.illusion;
+      return this.phase===3 && il && il.alive && Math.hypot(p.cx-il.cx,p.cy-il.cy)<=100;
+    }
     tryHug(G) {
       const il = this.illusion; if (this.phase !== 3 || !il || !il.alive) return false;
-      const p = G.player; if (Math.hypot(p.cx - il.cx, p.cy - il.cy) < 92) {
+      if (this.canHug(G.player)) {
         il.alive = false; this.illusion = null; this.invuln = true; G.onLionHug(); return true;
       }
       return false;
@@ -378,7 +389,7 @@
         const arr = A2.SPR.daughter.idle; const s = arr[Math.floor(il.t * 1.5) % 2];
         ctx.drawImage(s, Math.round(il.cx - 34), Math.round(il.cy - 34 + Math.sin(il.t * 2.4) * 5), 68, 68);
         ctx.restore();
-        const p = G.player, near = Math.hypot(p.cx - il.cx, p.cy - il.cy) < 100;
+        const near = this.canHug(G.player);
         ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,4,20,.9)'; ctx.fillStyle = near ? '#9dffd0' : '#f3ecff';
         const msg = near ? 'E — обнять' : 'Это она…'; ctx.strokeText(msg, il.cx, il.cy - 46); ctx.fillText(msg, il.cx, il.cy - 46); ctx.restore();
       }

@@ -144,7 +144,7 @@
         this.lungeCd -= dt;
         if (p.alive) {
           const dx = p.cx - this.cx, dy = p.y + p.h - (this.y + this.h);
-          this.dir = dx > 0 ? 1 : -1;
+          if (Math.abs(dx) > 10) this.dir = Math.sign(dx);
           if (Math.abs(dx) > 70) this.vx = U.approach(this.vx, this.dir * 118, 700 * dt);
           if (this.lungeCd <= 0 && Math.abs(dx) < 170 && Math.abs(dy) < 60) { this.lungeCd = Math.max(0.9, 1.5 - (this.maxHp - this.hp) * 0.05); this.lungeT = 0.28; BWC.Audio.sfx('dash'); }
         }
