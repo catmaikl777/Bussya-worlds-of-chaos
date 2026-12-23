@@ -9,8 +9,23 @@
     camera: { x: 0, y: 0 }, shakeT: 0, shakeMag: 0, hitStopT: 0, hurtFlash: 0, camShakeT: 0,
     vision: false, partnerChar: null, partnerPos: { x: 0, y: 0 }, objective: '', checkpoint: { x: 0, y: 0, idx: -1 },
     train: null, arenaLock: null, pendingFinal: false, finishing: false, whispers: [], bigText: { text: '', t: 0, max: 1.6 },
+    // Эпичные эффекты: вспышка экрана, замедление, кинополосы, наезд камеры, молнии.
+    flash: { a: 0, color: '#ffffff' }, slowT: 0, slowScale: 1, cineT: 0, cineMax: 0, zoomPunch: 0,
+    lightningT: 4, lightningFlash: 0, heartT: 0,
     controlsFrom: 'title', exiting: false, timers: [], debug: {}
   };
+
+  // ================= ЭПИЧНЫЕ ЭФФЕКТЫ =================
+  G.flashScreen = function (color, strength) { G.flash.color = color || '#ffffff'; G.flash.a = Math.max(G.flash.a, strength === undefined ? 0.5 : strength); };
+  G.slowmo = function (t, scale) {
+    if (BWC.options && BWC.options.calm) return;
+    const sc = scale || 0.4;
+    if (G.slowT > 0) { G.slowScale = Math.min(G.slowScale, sc); G.slowT = Math.max(G.slowT, t); }
+    else { G.slowScale = sc; G.slowT = t; }
+  };
+  G.cinematic = function (t) { G.cineT = Math.max(G.cineT, t); G.cineMax = Math.max(G.cineMax, t); };
+  G.punch = function (amt) { G.zoomPunch = Math.max(G.zoomPunch || 0, amt); };
+  G.resetSpectacle = function () { G.flash.a = 0; G.slowT = 0; G.slowScale = 1; G.cineT = 0; G.cineMax = 0; G.zoomPunch = 0; G.lightningFlash = 0; G.heartT = 0; };
 
   G.abilities = function () { return G.save.abilities; };
   G.visionOn = function () { return !!G.vision; };
@@ -21,7 +36,7 @@
   G.frameCount = 0;
   G.tickOnce = function (dt) {
     BWC.Input.update(); G.updateAmbient(dt || STEP);
-    if (G.state === 'play') { G.acc += (dt || STEP); let n = 0; while (G.acc >= STEP && n < 6) { G.stepGame(STEP); G.acc -= STEP; n++; if (G.state !== 'play') break; } }
+    if (G.state === 'play') { G.acc += (dt || STEP) * (G.slowT > 0 ? Math.max(0.2, G.slowScale) : 1); let n = 0; while (G.acc >= STEP && n < 6) { G.stepGame(STEP); G.acc -= STEP; n++; if (G.state !== 'play') break; } }
     try { G.render(dt || STEP); } catch (e) { console.error('render error', e); }
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { G.last = performance.now(); G.acc = 0; } });
@@ -67,7 +82,7 @@
     BWC.Input.update();
     G.updateAmbient(dt);
     if (G.state === 'play') {
-      G.acc += dt; let n = 0;
+      G.acc += dt * (G.slowT > 0 ? Math.max(0.2, G.slowScale) : 1); let n = 0;
       while (G.acc >= STEP && n < 5) { G.stepGame(STEP); G.acc -= STEP; n++; if (G.state !== 'play') break; }
       if (n >= 5) G.acc = 0;
     } else G.acc = 0;
@@ -82,6 +97,19 @@
     if (G.shakeT > 0) G.shakeT -= dt;
     if (G.hurtFlash > 0) G.hurtFlash -= dt;
     if (G.bigText.t > 0) G.bigText.t -= dt;
+    // затухание эпичных эффектов
+    if (G.flash.a > 0) G.flash.a = Math.max(0, G.flash.a - dt * 2.1);
+    if (G.slowT > 0) { G.slowT -= dt; if (G.slowT <= 0) { G.slowT = 0; G.slowScale = 1; } }
+    if (G.cineT > 0) G.cineT = Math.max(0, G.cineT - dt);
+    if (G.zoomPunch > 0) G.zoomPunch = G.zoomPunch < 0.002 ? 0 : G.zoomPunch * Math.exp(-dt * 3.4);
+    if (G.lightningFlash > 0) G.lightningFlash = Math.max(0, G.lightningFlash - dt * 2.4);
+    // грозовое небо и сердцебиение на последнем сердце
+    if (G.state === 'play' && G.world && !(BWC.options && BWC.options.calm)) {
+      const th = G.world.theme, stormy = th === 'night' || th === 'canyon' || th === 'void' || th === 'tech';
+      if (stormy) { G.lightningT -= dt; if (G.lightningT <= 0) { G.lightningT = U.rand(4.2, 8.5); G.lightningFlash = 1; G.stormStrike = 1; BWC.Audio.sfx('thunder'); } }
+      const p = G.player;
+      if (p && p.alive && p.hp === 1 && p.maxHp > 1) { G.heartT -= dt; if (G.heartT <= 0) { G.heartT = 0.95; BWC.Audio.sfx('heartbeat'); } } else G.heartT = 0;
+    }
     for (let i = G.timers.length - 1; i >= 0; i--) { const tm = G.timers[i]; tm.t -= dt; if (tm.t <= 0) { G.timers.splice(i, 1); try { tm.fn(); } catch (e) { console.error(e); } } }
     if (BWC.UI.scriptActive()) { BWC.UI.updateScript(dt); BWC.Input.clearPressed(); G.handlePending(); return; }
     G.handlePending();
@@ -98,7 +126,7 @@
   G.toTitle = function () {
     G.timers.length = 0; BWC.Input.clearPressed();
     G.state = 'title'; G.world = null; G.player = null; G.boss = null; G.ents = []; G.levelDef = null; G.train = null; G.arenaLock = null; G.partnerChar = null; G.exiting = false; G.pendingFinal = false;
-    BWC.FX.reset(); BWC.UI.hideAllOverlays(); BWC.UI.showTitle();
+    G.resetSpectacle(); BWC.FX.reset(); BWC.UI.hideAllOverlays(); BWC.UI.showTitle();
     BWC.Audio.setIntensity(0); BWC.Audio.playMusic('forest', 0);
   };
   G.newGame = function () {
@@ -177,6 +205,7 @@
     G.camera.x = U.clamp(cx - 640, 0, Math.max(0, G.world.pw - 1280));
     G.camera.y = U.clamp(bottom - 120 - 360, 0, Math.max(0, G.world.ph - 720));
     G.objective = ''; G.deadT = 0; G.bigText.t = 0; G.hurtFlash = 0; G.hitStopT = 0; G.shakeT = 0;
+    G.resetSpectacle(); G.lightningT = U.rand(2.5, 6);
   };
   G.beginPlay = function () {
     G.state = 'play'; BWC.UI.hideAllOverlays(); BWC.UI.fade(false); BWC.Input.clearPressed();
@@ -224,6 +253,8 @@
   G.giveAbility = function (name) {
     const ab = G.abilities(); if (ab[name]) return; ab[name] = true;
     const info = CFG.ABILITIES[name]; BWC.Audio.sfx('unlock'); BWC.UI.toast(info ? info.name : name, 'Получена способность');
+    const p = G.player; if (p) { BWC.FX.ring(p.cx, p.cy, '#9dffd0', 14, 230, 0.6, 8); BWC.FX.ring(p.cx, p.cy, '#ffffff', 8, 130, 0.4, 5); BWC.FX.burst(p.cx, p.cy, 'green', 26, 280, { r: 9 }); }
+    G.flashScreen('#9dffd0', 0.28); G.punch(0.08);
     G.saveSnapshot(); G.updateObjective();
   };
   G.setTransformed = function (v) { G.save.transformed = !!v; if (v) { BWC.FX.ring(G.player.cx, G.player.cy, '#ffffff', 14, 220, 0.6, 8); BWC.FX.burst(G.player.cx, G.player.cy, 'white', 26, 240, { r: 9 }); } };
@@ -241,8 +272,11 @@
     const f = G.flags; if (!Array.isArray(f.taken)) f.taken = [];
     const key = pk.key || ('E:' + pk.tx + ',' + pk.ty); if (!f.taken.includes(key)) f.taken.push(key);
     const n = G.countEmeralds();
-    BWC.Audio.sfx('emerald'); BWC.FX.ring(pk.cx, pk.cy, '#5ff2b4', 12, 160, 0.6, 6); BWC.FX.burst(pk.cx, pk.cy, 'green', 30, 260, { r: 10, life: 0.7 }); BWC.FX.burst(pk.cx, pk.cy, 'white', 14, 180, { r: 8 });
-    BWC.UI.toast('Изумруд Кош-Хаоса — ' + n + ' / 7', 'Изумруд получен!'); G.shake(8); G.saveSnapshot(); G.updateObjective();
+    BWC.Audio.sfx('emerald'); BWC.FX.ring(pk.cx, pk.cy, '#5ff2b4', 12, 200, 0.65, 7); BWC.FX.ring(pk.cx, pk.cy, '#ffffff', 8, 130, 0.45, 5); BWC.FX.burst(pk.cx, pk.cy, 'green', 34, 280, { r: 10, life: 0.75 }); BWC.FX.burst(pk.cx, pk.cy, 'white', 16, 200, { r: 8 });
+    G.flashScreen('#7dffd0', 0.38); G.slowmo(0.5, 0.38); G.punch(0.12); G.shake(10);
+    G.bigText = { text: 'Изумруд Кош-Хаоса', sub: n + ' / 7', t: 1.9, max: 1.9, color: '#8fffd0' };
+    if (!G.bossActive) BWC.UI.toast('Изумруд Кош-Хаоса — ' + n + ' / 7', 'Изумруд получен!');
+    G.saveSnapshot(); G.updateObjective();
   };
   G.giveEmeraldAtAltar = function () {
     const key = 'E:altar' + G.levelId;
@@ -253,7 +287,9 @@
     G.checkpoint = { x: cp.x + 20, y: cp.y + cp.h, idx: cp.idx };
     if (!Array.isArray(G.flags.cps)) G.flags.cps = []; const key = G.levelId + ':' + cp.idx;
     if (!G.flags.cps.includes(key)) G.flags.cps.push(key);
-    BWC.Audio.sfx('checkpoint'); BWC.FX.ring(cp.cx, cp.cy, '#5ff2b4', 10, 90, 0.5, 5); BWC.FX.text(cp.cx, cp.y - 12, 'Чекпоинт!', '#5ff2b4', true);
+    BWC.Audio.sfx('checkpoint'); BWC.FX.ring(cp.cx, cp.cy, '#5ff2b4', 10, 110, 0.55, 6); BWC.FX.ring(cp.cx, cp.cy, '#ffffff', 6, 70, 0.35, 4); BWC.FX.text(cp.cx, cp.y - 12, 'Чекпоинт!', '#5ff2b4', true);
+    for (let i = 0; i < 16; i++) BWC.FX.spawn({ x: cp.cx + U.rand(-16, 16), y: cp.y + cp.h - U.rand(0, 46), vy: -U.rand(70, 190), life: 0.85, r: 10, color: i % 3 ? 'green' : 'white', type: 'spark', drag: 1.2 });
+    G.flashScreen('#5ff2b4', 0.16); G.punch(0.04);
     G.saveSnapshot();
   };
 
@@ -285,13 +321,16 @@
         else if (e.invuln) p.attackHitIds.add(e.id);
       }
     }
-    if (hitAny) { G.hitStopT = Math.max(G.hitStopT, 0.035); G.shake(4 + idx); }
+    if (hitAny) {
+      G.hitStopT = Math.max(G.hitStopT, 0.035 + idx * 0.012); G.shake(4 + idx);
+      if (idx === 2) { G.punch(0.04); G.flashScreen('#ffe9a0', 0.1); BWC.FX.ring(p.cx + p.facing * 30, p.cy, '#ffe6a8', 8, 84, 0.28, 5); }
+    }
   };
   G.playerFlash = function (p) {
     const R = CFG.COSTS.flashRadius, cx = p.cx, cy = p.cy;
     BWC.FX.ring(cx, cy, '#5ff2b4', 20, R, 0.42, 8); BWC.FX.ring(cx, cy, '#ffffff', 10, R * 0.72, 0.3, 5);
     BWC.FX.burst(cx, cy, 'green', 34, 340, { r: 10, life: 0.55 });
-    G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05);
+    G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.flashScreen('#7dffd0', 0.2); G.punch(0.07);
     for (const e of G.ents) {
       if (e.dead) continue;
       if (e.isEnemy && U.circRect(cx, cy, R, e)) e.applyDamage(6, Math.sign(e.cx - cx) || 1, G);
@@ -344,22 +383,31 @@
     G.shakeMag = G.shakeT > 0 ? Math.max(G.shakeMag, m) : m; G.shakeT = 0.25; G.camShakeT = 0.25; };
   G.hitStop = function (t) { G.hitStopT = Math.max(G.hitStopT, t); };
   G.onPlayerHurt = function (dmg) {
-    G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.hurtFlash = 0.36; BWC.Audio.sfx('hurt');
+    G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.hurtFlash = 0.36; G.punch(0.05); BWC.Audio.sfx('hurt');
     if (G.train && G.train.type === 'bolts') {
       G.train.hits++;
       if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_fail()); }
     }
   };
-  G.onPlayerDeath = function (cause) { G.save.deaths++; G.saveSnapshot(); G.deadT = 0; G.shake(12); G.hitStopT = Math.max(G.hitStopT, 0.08); };
+  G.onPlayerDeath = function (cause) {
+    G.save.deaths++; G.saveSnapshot(); G.deadT = 0; G.shake(12); G.hitStopT = Math.max(G.hitStopT, 0.08);
+    G.flashScreen('#ff2a4a', 0.45); G.slowmo(0.8, 0.3); G.punch(0.09);
+  };
 
   // ================= БОССЫ =================
+  const BOSS_TAGLINE = { beast: 'Страж лесной тропы', echo: 'Тень львиной лапы', murka: 'Тень Льва666', lion: 'Отрицание · Гнев · Торг' };
+  const BOSS_COLOR = { beast: '#9dffb0', echo: '#d7b3ff', murka: '#ff9be6', lion: '#ff8a98' };
   G.startBoss = function (type) {
     const def = G.levelDef; if (!def || !def.bossSpawn) return; const sp = def.bossSpawn, ar = def.bossArena;
     const b = BWC.Bosses.create(type, G, { x: sp.x, y: sp.y }); if (!b) return;
     b.arena = ar; b.invuln = true; G.ents.push(b); G.boss = b;
     G.arenaLock = { x1: ar.x1, x2: ar.x2, y1: def.isFinal ? ar.y1 : undefined, y2: def.isFinal ? ar.y2 : undefined };
-    BWC.Audio.playMusic(def.music, type === 'lion' ? 2 : 1); BWC.Audio.sfx('roar'); G.shake(12);
-    G.bigText = { text: b.name, t: 1.7, max: 1.7, color: '#ffb0b8' };
+    BWC.Audio.playMusic(def.music, type === 'lion' ? 2 : 1); BWC.Audio.sfx('roar'); BWC.Audio.sfx('sting');
+    G.shake(15); G.hitStop(0.07); G.slowmo(0.55, 0.35);
+    G.flashScreen(BOSS_COLOR[type] || '#ffffff', 0.42); G.punch(0.14); G.cinematic(2.5); G.lightningFlash = 1;
+    BWC.FX.ring(b.cx, b.cy, BOSS_COLOR[type] || '#ffffff', 20, 380, 0.7, 10);
+    if (BWC.UI.hideBanner) BWC.UI.hideBanner();
+    G.bigText = { text: b.name, sub: BOSS_TAGLINE[type] || '', t: 2.2, max: 2.2, color: BOSS_COLOR[type] || '#ffb0b8' };
     G.objective = 'Победите: ' + b.name;
   };
   G.bossByType = function (type) { return G.boss && G.boss.type === type ? G.boss : null; };
@@ -367,15 +415,19 @@
     if (G.boss === boss) G.boss = null;
     G.arenaLock = null; G.vision = false; if (G.world) G.world.vision = false;
     BWC.Audio.setIntensity(0); if (G.levelDef) BWC.Audio.playMusic(G.levelDef.music, 0);
-    G.shake(14); G.bigText = { text: 'Победа!', t: 1.4, max: 1.4, color: '#a9ffd6' };
+    BWC.Audio.sfx('win'); G.shake(16); G.hitStop(0.08); G.slowmo(0.7, 0.3);
+    G.flashScreen('#ffffff', 0.72); G.punch(0.18); G.cinematic(1.9);
+    G.bigText = { text: 'Победа!', sub: boss.name + ' — повержен', t: 1.9, max: 1.9, color: '#a9ffd6' };
     if (G.levelDef && G.levelDef.onBossDefeated) G.levelDef.onBossDefeated(G, boss);
     G.saveSnapshot();
   };
   G.onBossPhase = function (boss, phase) {
     let label = 'Фаза ' + phase, color = '#ffb0b8';
     if (boss.type === 'lion') { label = ({ 2: 'Гнев', 3: 'Торг' })[phase] || label; color = phase === 3 ? '#ffd0a0' : '#ff8a98'; }
-    G.bigText = { text: label, t: 1.6, max: 1.6, color };
+    if (boss.type === 'murka') { label = ({ 2: 'Тень сгущается', 3: 'Лунная охота' })[phase] || label; color = phase === 3 ? '#ff9be6' : '#ff7fe0'; }
+    G.bigText = { text: label, sub: boss.name, t: 1.7, max: 1.7, color };
     if (boss.type === 'lion' && phase === 3) G.objective = 'Обними её (E), а не атакуй!';
+    G.flashScreen(color, 0.3); G.punch(0.09); G.shake(16); G.slowmo(0.4, 0.45); BWC.Audio.sfx('phase');
   };
   G.onLionIllusion = function (spawned) {
     if (spawned) G.bigText = { text: 'Торг', t: 1.2, max: 1.2, color: '#ffd0a0' };
@@ -384,8 +436,9 @@
   G.onLionHug = function () {
     const b = G.boss; if (b) { b.hp = 0; b.invuln = true; b.dead = true; b.phase = 4; G.boss = null; }
     G.arenaLock = null; BWC.Audio.setIntensity(0);
-    BWC.Audio.sfx('hug'); BWC.FX.ring(640, 360, '#ffffff', 20, 540, 0.8, 10);
+    BWC.Audio.sfx('hug'); BWC.FX.ring(640, 360, '#ffffff', 20, 540, 0.8, 10); BWC.FX.ring(640, 360, '#ffd76a', 12, 380, 0.6, 7);
     G.player.hp = G.player.maxHp;
+    G.flashScreen('#ffffff', 0.8); G.slowmo(0.8, 0.3); G.punch(0.16); G.cinematic(1.6);
     G.runScript(BWC.Story.L8_ending());
   };
 
@@ -521,7 +574,7 @@
     if (!p.alive) { G.deadT += dt; if (G.deadT > 1.15 && G.state === 'play') G.showGameOver(); }
   };
   // Zoom the world only. Keep the entire arena visible during locked encounters.
-  G.viewZoom = () => G.phoneView && !G.levelDef?.isFinal && !G.arenaLock ? 1.17 : 1;
+  G.viewZoom = () => (G.phoneView && !G.levelDef?.isFinal && !G.arenaLock ? 1.17 : 1) * (1 + (G.zoomPunch || 0));
   G.updateCamera = function (dt) {
     const W = G.world, p = G.player; if (!W || !p) return;
     const zoom=G.viewZoom();
@@ -572,6 +625,7 @@
     W.drawStatic(ctx,camX,camY,G.time,G.vision,viewW,viewH);
     if (def.drawExtra) { try { def.drawExtra(ctx, G); } catch (e) { console.error('drawExtra', e); } }
     W.drawProps(ctx,G.time,camX,camY,viewW,viewH);
+    if (G.bossActive && G.boss.drawAtmosphere) { try { G.boss.drawAtmosphere(ctx, G); } catch (e) { } }
     if(!G.bossActive && !G.train) for(const a of G.actions){
       if(a.door || (a.done && G.flags[a.done]))continue;
       if(a.beacon){
@@ -592,6 +646,38 @@
     if (G.vision) { ctx.save(); ctx.fillStyle = 'rgba(60,240,170,.05)'; ctx.fillRect(0, 0, width, 720); ctx.strokeStyle = 'rgba(125,240,176,.18)'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, width-16, 704); ctx.restore(); }
     BWC.UI.drawVignette(ctx);
     if (G.hurtFlash > 0 && !BWC.options.calm) { ctx.save(); ctx.fillStyle = 'rgba(255,40,70,' + (G.hurtFlash * 0.48).toFixed(3) + ')'; ctx.fillRect(0, 0, width, 720); ctx.restore(); }
+    // последнее сердце: пульс красной виньетки
+    if (p.alive && p.hp === 1 && p.maxHp > 1 && !BWC.options.calm) {
+      const hb = 0.5 + 0.5 * Math.sin(G.time * 6.6);
+      ctx.save(); const vg = ctx.createRadialGradient(width / 2, 360, 240, width / 2, 360, 760);
+      vg.addColorStop(0, 'rgba(255,20,50,0)'); vg.addColorStop(1, 'rgba(255,20,50,' + (0.16 + 0.18 * hb).toFixed(3) + ')');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, width, 720); ctx.restore();
+    }
+    // молния
+    if (G.lightningFlash > 0.01) {
+      const a = Math.min(1, G.lightningFlash), fl = 0.55 + 0.45 * Math.sin(G.time * 53);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(140,180,255,' + (0.12 * a * fl).toFixed(3) + ')'; ctx.fillRect(0, 0, width, 720);
+      if (a > 0.25) {
+        const seed = Math.floor(G.time * 9) % 7;
+        let x = width * (0.15 + 0.7 * U.hash(seed, 5)), y = 0;
+        ctx.strokeStyle = 'rgba(224,238,255,' + (0.8 * a).toFixed(3) + ')'; ctx.lineWidth = 3; ctx.shadowColor = '#9fc8ff'; ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let i = 0; i < 9; i++) { x += (U.hash(seed * 9 + i, 7) - 0.5) * 110; y += 74; ctx.lineTo(x, y); if (i === 4 && seed % 2) ctx.lineTo(x + 44, y + 30); }
+        ctx.stroke(); ctx.lineTo(width * (0.15 + 0.7 * U.hash(seed, 5)), 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // эпичная вспышка экрана
+    if (G.flash.a > 0.004 && !BWC.options.calm) {
+      ctx.save(); ctx.globalAlpha = Math.min(1, G.flash.a); ctx.fillStyle = G.flash.color; ctx.fillRect(0, 0, width, 720); ctx.restore();
+    }
+    // кинематографические полосы
+    if (G.cineT > 0) {
+      const k = Math.min(1, (G.cineMax - G.cineT) / 0.22) * Math.min(1, G.cineT / 0.35), bh = Math.round(74 * k);
+      if (bh > 0) { ctx.save(); ctx.fillStyle = '#030208'; ctx.fillRect(0, 0, width, bh); ctx.fillRect(0, 720 - bh, width, bh); ctx.fillStyle = 'rgba(255,214,120,.35)'; ctx.fillRect(0, bh, width, 1); ctx.fillRect(0, 720 - bh - 1, width, 1); ctx.restore(); }
+    }
     if (G.state === 'play' || G.state === 'pause' || G.state === 'gameover' || (G.state === 'controls' && G.controlsFrom === 'pause')) BWC.UI.drawHUD(ctx, G);
     // подсказка взаимодействия на тач-устройствах
     BWC.Input.setInteractBtn(!!G.actionAt(p));

@@ -11,15 +11,15 @@
       this.maxHp = cfg.hp; this.hp = cfg.hp; this.w = cfg.w; this.h = cfg.h;
       this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.facing = -1;
       this.dead = false; this.flashT = 0; this.iframeT = 0; this.t = 0; this.state = 'intro'; this.stateT = 0; this.phase = 1; this.invuln = true; this.contactDmg = 0;
-      this.arena = null; this.alpha = 1; this.fxColor = 'red'; this.onGround = false; this.hitKnock = 0;
+      this.arena = null; this.alpha = 1; this.fxColor = 'red'; this.onGround = false; this.hitKnock = 0; this.hpFlashT = 0;
     }
     get cx() { return this.x + this.w / 2; } get cy() { return this.y + this.h / 2; }
     get active() { return !this.dead; }
-    tick(dt) { this.t += dt; this.stateT += dt; if (this.flashT > 0) this.flashT -= dt; if (this.iframeT > 0) this.iframeT -= dt; }
+    tick(dt) { this.t += dt; this.stateT += dt; if (this.flashT > 0) this.flashT -= dt; if (this.iframeT > 0) this.iframeT -= dt; if (this.hpFlashT > 0) this.hpFlashT -= dt; }
     setState(s) { this.state = s; this.stateT = 0; }
     applyDamage(dmg, dir, G) {
       if (this.dead || this.invuln || this.iframeT > 0) return false;
-      this.hp -= dmg; this.iframeT = 0.04; this.flashT = 0.12;
+      this.hp -= dmg; this.iframeT = 0.04; this.flashT = 0.12; this.hpFlashT = 0.24;
       BWC.FX.text(this.cx + U.rand(-20, 20), this.y + 10, String(dmg), dmg >= 5 ? '#ffd76a' : '#ffffff');
       BWC.Audio.sfx('bossHit');
       if (this.hp <= 0) { this.hp = 0; this.startDeath(G); } else this.onHpChange(G);
@@ -31,8 +31,16 @@
       if (Math.abs(dx) > 10) this.facing = Math.sign(dx);
     }
     onHpChange(G) { }
-    startDeath(G) { if (this.state === 'dying') return; this.setState('dying'); this.invuln = true; this.contactDmg = 0; this.vx = 0; BWC.Audio.sfx('bossDown'); G.shake(16); G.hitStop(0.12); }
-    die(G) { if (this.dead) return; this.dead = true; BWC.FX.burst(this.cx, this.cy, this.fxColor, 40, 340, { r: 11, life: 0.8 }); BWC.FX.ring(this.cx, this.cy, '#ffffff', 20, 220, 0.6, 8); G.shake(18); G.onBossDefeated(this); }
+    startDeath(G) {
+      if (this.state === 'dying') return; this.setState('dying'); this.invuln = true; this.contactDmg = 0; this.vx = 0;
+      BWC.Audio.sfx('bossDown'); G.shake(16); G.hitStop(0.14);
+      // Slow-motion finish: the world holds its breath for a beat.
+      if (G.slowmo) G.slowmo(0.55, 0.32);
+      if (G.flashScreen) G.flashScreen('#ffffff', 0.5);
+      G.zoomPunch = Math.max(G.zoomPunch || 0, 0.16);
+      BWC.FX.ring(this.cx, this.cy, '#ffffff', 24, 320, 0.7, 10); BWC.FX.ring(this.cx, this.cy, '#ffe6a8', 12, 200, 0.5, 6);
+    }
+    die(G) { if (this.dead) return; this.dead = true; BWC.FX.burst(this.cx, this.cy, this.fxColor, 46, 380, { r: 11, life: 0.85 }); BWC.FX.burst(this.cx, this.cy, 'white', 22, 260, { r: 9, life: 0.7 }); BWC.FX.ring(this.cx, this.cy, '#ffffff', 20, 300, 0.7, 9); G.shake(20); G.onBossDefeated(this); }
     clampArena(m) { if (!this.arena) return; this.x = U.clamp(this.x, this.arena.x1 + m, this.arena.x2 - this.w - m); }
     drawFlashCtx(ctx, spr, dx, dy, flip) { if (this.flashT > 0) { ctx.save(); ctx.globalAlpha = 0.85; if (flip) { ctx.translate(dx + spr.width, dy); ctx.scale(-1, 1); ctx.drawImage(BWC.Art.whiteOf(spr), 0, 0); } else ctx.drawImage(BWC.Art.whiteOf(spr), dx, dy); ctx.restore(); } }
   }
@@ -192,80 +200,227 @@
   }
 
   // ================= 3. МУРКА-ТЕНЬ =================
+  // Охота в три шага: тень тает -> портал отмечает новое место -> удар.
+  // У каждой атаки свой читаемый телеграф, а после неё — окно, чтобы ответить.
   class MurkaBoss extends Boss {
     constructor(x, groundY) {
-      super('murka', x - 20, groundY - 52); this.groundY = groundY; this.fade = 0; this.ringLeft = 0; this.ringT = 0; this.ringPhase = 0; this.cd = 0; this.pattern = 0; this.nextAct = 'claw'; this.trapT = 0; this.teleported = false; this.fxColor = 'magenta';
+      super('murka', x - 20, groundY - 52);
+      this.groundY = groundY; this.fade = 0; this.cd = 0; this.seq = 0; this.attack = 'claw';
+      this.teleported = false; this.didHit = false; this.ringLeft = 0; this.ringT = 0;
+      this.ringGap = 0; this.ringGap2 = 0; this.trapT = 0; this.stalkX = x; this.stalkDur = 0.36;
+      this.slashes = []; this.phaseNames = { 2: 'Тень сгущается', 3: 'Лунная охота' }; this.fxColor = 'magenta';
     }
     get enrage() { return this.phase; }
+    tele() { return this.phase >= 3 ? 0.44 : (this.phase === 2 ? 0.5 : 0.56); }
+    recoverTime() { return this.phase >= 3 ? 0.85 : (this.phase === 2 ? 1.0 : 1.15); }
     update(dt, G) {
       this.tick(dt); const p = G.player, A_ = this.arena; if (!A_) return; this.groundY = A_.y2;
-      if (this.state === 'intro') { this.fade = Math.min(1, this.stateT / 0.7); this.invuln = this.stateT < 0.8; if (this.stateT > 1.0) { this.invuln = false; this.goVanish(); } return; }
-      if (this.state === 'dying') { this.fade = Math.max(0, 1 - this.stateT / 1.3); if (Math.random() < 0.5) BWC.FX.burst(this.cx + U.rand(-30, 30), this.cy + U.rand(-30, 30), 'magenta', 5, 180, { r: 9 }); if (this.stateT > 1.3) this.die(G); return; }
-      // кольцевые залпы
-      if (this.ringLeft > 0) { this.ringT -= dt; if (this.ringT <= 0) { this.ringT = 0.32; this.ringLeft--; this.ringPhase += 0.26; this.fireRing(G, this.phase >= 3 ? 12 : 8, this.ringPhase); } }
-      if (this.state === 'vanish') {
-        this.fade = Math.max(0, 1 - this.stateT / 0.22);
-        if (this.stateT >= 0.22) { this.teleported = false; this.setState('appear'); }
+      for (let i = this.slashes.length - 1; i >= 0; i--) { this.slashes[i].t += dt; if (this.slashes[i].t > 0.34) this.slashes.splice(i, 1); }
+      if (this.state === 'intro') {
+        this.fade = Math.min(1, this.stateT / 0.7); this.invuln = this.stateT < 0.95;
+        if (Math.random() < 0.6) BWC.FX.spawn({ x: this.cx + U.rand(-28, 28), y: this.cy + U.rand(-24, 20), vy: -U.rand(30, 90), life: 0.5, r: 8, color: 'magenta', type: 'spark' });
+        if (this.stateT > 1.05) { this.invuln = false; this.beginStalk(G); }
+        return;
+      }
+      if (this.state === 'dying') {
+        this.fade = Math.max(0, 1 - this.stateT / 1.4);
+        if (Math.random() < 0.6) BWC.FX.burst(this.cx + U.rand(-30, 30), this.cy + U.rand(-30, 30), 'magenta', 6, 190, { r: 9 });
+        if (Math.random() < 0.35) BWC.FX.spawn({ x: this.cx + U.rand(-24, 24), y: this.y + this.h, vy: -U.rand(70, 170), life: 0.7, r: 8, color: 'white', type: 'spark' });
+        if (this.stateT > 1.4) this.die(G);
+        return;
+      }
+      if (this.state === 'phase') {
+        this.fade = 1; this.invuln = true; this.contactDmg = 0;
+        if (Math.random() < 0.6) BWC.FX.burst(this.cx + U.rand(-40, 40), this.cy + U.rand(-34, 34), 'magenta', 5, 240, { r: 9 });
+        if (this.stateT > 0.95) { this.invuln = false; this.beginStalk(G); }
+        return;
+      }
+      // отложенное кольцо фазы 3
+      if (this.ringLeft > 0) { this.ringT -= dt; if (this.ringT <= 0) { this.ringLeft--; this.ringT = 0.5; this.fireRing(G, 14, this.ringGap2); } }
+      if (this.state === 'stalk') {
+        this.fade = Math.max(0, 1 - this.stateT / Math.max(0.12, this.stalkDur * 0.6));
+        if (this.stateT >= this.stalkDur) { this.teleported = false; this.setState('appear'); }
       } else if (this.state === 'appear') {
         if (!this.teleported) { this.teleported = true; this.teleportTo(G); this.fade = 0; }
-        this.fade = Math.min(1, this.fade + dt * 5); this.face(p);
-        if (this.stateT >= 0.26) { this.setState('cast'); this.nextAct = this.pattern % 2 === 0 ? 'claw' : 'fan'; this.pattern++; }
+        this.fade = Math.min(1, this.fade + dt * 6); this.face(p);
+        if (this.stateT >= 0.26) { this.chooseAttack(); this.didHit = false; this.setState('cast'); }
       } else if (this.state === 'cast') {
-        const tele = this.phase >= 3 ? 0.34 : 0.46;
+        const tele = this.tele();
         if (this.stateT >= tele && !this.didHit) {
           this.didHit = true;
-          if (this.nextAct === 'claw') this.doClaw(G, p); else this.doFan(G, p);
+          // В упор дальние заклинания превращаются в удар когтями: от залпа в лицо не уйти.
+          if ((this.attack === 'fan' || this.attack === 'ring') && Math.abs(p.cx - this.cx) < 124) this.attack = 'claw';
+          this.execute(G, p);
         }
-        if (this.stateT >= tele + 0.12) { this.didHit = false; this.cd = this.phase >= 2 ? 0.42 : 0.65; this.setState('recover'); }
+        if (this.stateT >= tele + 0.14) { this.didHit = false; this.cd = this.recoverTime(); this.setState('recover'); }
       } else if (this.state === 'recover') {
         this.cd -= dt;
-        if (this.phase >= 2) { this.trapT -= dt; if (this.trapT <= 0) { this.trapT = this.phase >= 3 ? 0.9 : 1.4; this.spawnTrap(G, p); } }
-        if (this.cd <= 0) this.goVanish();
+        if (this.phase >= 2) { this.trapT -= dt; if (this.trapT <= 0) { this.trapT = this.phase >= 3 ? 1.15 : 1.55; this.spawnTrap(G, p); } }
+        if (this.cd <= 0) this.beginStalk(G);
       }
     }
-    goVanish() { this.setState('vanish'); this.invuln = true; BWC.Audio.sfx('teleport'); BWC.FX.burst(this.cx, this.cy, 'magenta', 10, 160, { r: 8 }); }
+    chooseAttack() {
+      const seq = this.phase === 1 ? ['claw', 'fan', 'claw', 'fan']
+        : this.phase === 2 ? ['claw', 'fan', 'ring', 'claw', 'fan', 'claw']
+          : ['claw', 'fan', 'ring', 'claw', 'ring', 'fan'];
+      this.attack = seq[this.seq % seq.length]; this.seq++;
+    }
+    beginStalk(G) {
+      const A_ = this.arena, p = G.player; let nx = p.cx, best = -1;
+      for (let i = 0; i < 10; i++) {
+        const x = U.rand(A_.x1 + 80, A_.x2 - 80), d = Math.abs(x - p.cx);
+        if (d > 200 && d < 560) { nx = x; best = 0; break; }
+        if (d > best) { best = d; nx = x; }
+      }
+      this.stalkX = U.clamp(nx, A_.x1 + 70, A_.x2 - 70); this.stalkDur = this.phase >= 3 ? 0.3 : 0.36;
+      this.setState('stalk'); this.invuln = true; this.contactDmg = 0;
+      BWC.Audio.sfx('teleport'); BWC.FX.burst(this.cx, this.cy, 'magenta', 14, 210, { r: 9 }); BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 10, 86, 0.32, 5);
+    }
     teleportTo(G) {
-      const A_ = this.arena; const p = G.player; let nx = 0; for (let i = 0; i < 8; i++) { nx = U.rand(A_.x1 + 70, A_.x2 - 70); if (Math.abs(nx - p.cx) > 170) break; }
-      if (Math.abs(nx - p.cx) < 150) nx = p.cx + (p.cx < (A_.x1 + A_.x2) / 2 ? 1 : -1) * (A_.x2 - A_.x1) * 0.3; nx = U.clamp(nx, A_.x1 + 60, A_.x2 - 60);
-      this.x = nx - this.w / 2; this.y = this.groundY - this.h; this.invuln = false; this.fade = 0;
-      BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 8, 60, 0.3, 4);
+      const A_ = this.arena;
+      this.x = U.clamp(this.stalkX, A_.x1 + 40, A_.x2 - 40) - this.w / 2; this.y = this.groundY - this.h; this.vx = 0; this.vy = 0;
+      this.invuln = false; this.fade = 0; this.contactDmg = 0;
+      BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 10, 96, 0.36, 5); BWC.FX.burst(this.cx, this.cy, 'magenta', 12, 180, { r: 8 });
+    }
+    execute(G, p) {
+      if (this.attack === 'claw') this.doClaw(G, p);
+      else if (this.attack === 'fan') this.doFan(G, p);
+      else this.doRing(G, p);
     }
     doClaw(G, p) {
-      BWC.Audio.sfx('attack'); const n = this.phase >= 3 ? 3 : (this.phase >= 2 ? 2 : 1);
-      const xs = [p.cx]; if (n >= 2) xs.push(p.cx + (p.cx < (this.arena.x1 + this.arena.x2) / 2 ? 1 : -1) * 150); if (n >= 3) xs.push(p.cx - (p.cx < (this.arena.x1 + this.arena.x2) / 2 ? 1 : -1) * 150);
-      for (const x0 of xs) { const zx = U.clamp(x0, this.arena.x1 + 50, this.arena.x2 - 50); G.spawnZone({ x: zx - 48, y: this.groundY - 132, w: 96, h: 132, delay: 0.42, dur: 0.2, dmg: 1, color: 'red', onStrike: (z, GG) => { BWC.FX.burst(z.cx, z.y + z.h - 20, 'magenta', 16, 260, { r: 9 }); } }); }
+      const A_ = this.arena; BWC.Audio.sfx('attack');
+      const n = this.phase >= 3 ? 3 : (this.phase === 2 ? 2 : 1), side = p.cx < (A_.x1 + A_.x2) / 2 ? 1 : -1;
+      const xs = [p.cx]; if (n >= 2) xs.push(p.cx + side * 168); if (n >= 3) xs.push(p.cx - side * 168);
+      const delay = this.phase >= 3 ? 0.5 : 0.56;
+      for (const x0 of xs) {
+        const zx = U.clamp(x0, A_.x1 + 46, A_.x2 - 46);
+        G.spawnZone({ x: zx - 44, y: this.groundY - 138, w: 88, h: 138, delay, dur: 0.18, dmg: 1, color: 'red', onStrike: (z, GG) => { GG.shake(7); BWC.FX.burst(z.cx, z.y + z.h - 16, 'magenta', 16, 270, { r: 9 }); BWC.FX.ring(z.cx, z.y + z.h - 18, '#ff9be6', 8, 66, 0.3, 5); } });
+        this.slashes.push({ x: zx, t: 0, dir: Math.sign(this.cx - zx) || 1 });
+      }
     }
     doFan(G, p) {
       BWC.Audio.sfx('shoot'); const base = Math.atan2(p.cy - this.cy, p.cx - this.cx);
-      const volleys = this.phase >= 2 ? 2 : 1;
+      const volleys = this.phase >= 2 ? 2 : 1, n = 5, sp = 232;
       for (let v = 0; v < volleys; v++) {
-        const n = this.phase >= 2 ? 5 : 5, off = (v === 0 ? 0 : 0.22) * (v % 2 ? 1 : -1);
-        for (let i = 0; i < n; i++) { const a = base + off + (i - (n - 1) / 2) * 0.17; BWC.Ent.spawnProjectile(G, { x: this.cx, y: this.cy - 6, vx: Math.cos(a) * 265, vy: Math.sin(a) * 265, r: 8, dmg: 1, owner: 'enemy', type: 'clot', color: 'magenta', life: 4 }); }
+        const off = v === 0 ? 0 : 0.2;
+        for (let i = 0; i < n; i++) {
+          const a = base + off + (i - (n - 1) / 2) * 0.15;
+          BWC.Ent.spawnProjectile(G, { x: this.cx + Math.cos(a) * 30, y: this.cy - 4 + Math.sin(a) * 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 8, dmg: 1, owner: 'enemy', type: 'clot', color: 'magenta', life: 4 });
+        }
       }
-      if (this.phase >= 3) { this.ringLeft = 2; this.ringT = 0.15; }
-      BWC.FX.burst(this.cx, this.cy - 6, 'magenta', 10, 150, { r: 8 });
+      BWC.FX.burst(this.cx, this.cy - 4, 'magenta', 12, 170, { r: 8 });
     }
-    fireRing(G, n, off) {
-      BWC.Audio.sfx('shoot'); for (let i = 0; i < n; i++) { const a = off + i / n * Math.PI * 2; BWC.Ent.spawnProjectile(G, { x: this.cx, y: this.cy, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225, r: 8, dmg: 1, owner: 'enemy', type: 'clot', color: 'magenta', life: 4 }); }
-      BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 10, 50, 0.25, 4);
+    doRing(G, p) {
+      // разрыв кольца смотрит в сторону игрока: там всегда есть безопасный сектор.
+      const ang = Math.atan2(p.cy - this.cy, p.cx - this.cx);
+      this.ringGap = ang; this.ringGap2 = ang + 0.72;
+      this.fireRing(G, this.phase >= 3 ? 14 : 12, this.ringGap);
+      if (this.phase >= 3) { this.ringLeft = 1; this.ringT = 0.55; }
+    }
+    fireRing(G, n, gapC) {
+      BWC.Audio.sfx('shoot'); const gapHalf = 0.46;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2; let d = a - gapC; d = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.abs(d) < gapHalf) continue;
+        BWC.Ent.spawnProjectile(G, { x: this.cx + Math.cos(a) * 28, y: this.cy - 4 + Math.sin(a) * 28, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 8, dmg: 1, owner: 'enemy', type: 'clot', color: 'magenta', life: 4 });
+      }
+      BWC.FX.ring(this.cx, this.cy - 4, '#ff4dd2', 10, 70, 0.3, 5); BWC.FX.burst(this.cx, this.cy - 4, 'magenta', 10, 150, { r: 8 });
     }
     spawnTrap(G, p) {
-      const A_ = this.arena; const x0 = U.rand(A_.x1 + 60, A_.x2 - 60); const w = 76;
-      G.spawnZone({ x: x0 - w / 2, y: this.groundY - 64, w, h: 64, delay: 0.8, dur: 0.2, dmg: 1, color: 'red', onStrike: (z, GG) => { BWC.Audio.sfx('seal'); BWC.FX.burst(z.cx, z.y + z.h - 12, 'magenta', 12, 220, { r: 8 }); } });
+      const A_ = this.arena; let x0 = U.rand(A_.x1 + 60, A_.x2 - 60);
+      for (let i = 0; i < 6 && Math.abs(x0 - p.cx) < 92; i++) x0 = U.rand(A_.x1 + 60, A_.x2 - 60);
+      const w = 74;
+      G.spawnZone({ x: x0 - w / 2, y: this.groundY - 58, w, h: 58, delay: 0.95, dur: 0.2, dmg: 1, color: 'red', onStrike: (z, GG) => { BWC.Audio.sfx('seal'); BWC.FX.burst(z.cx, z.y + z.h - 12, 'magenta', 12, 220, { r: 8 }); } });
     }
     onHpChange(G) {
       const f = this.hp / this.maxHp; const np = f <= 0.33 ? 3 : (f <= 0.66 ? 2 : 1);
-      if (np > this.phase) { this.phase = np; this.invuln = true; this.setState('recover'); this.cd = 1.0; this.ringLeft = 0; BWC.Audio.sfx('roar'); G.shake(14); BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 10, 260, 0.5, 8); BWC.FX.burst(this.cx, this.cy, 'magenta', 26, 300, { r: 10 }); G.onBossPhase(this, np); }
+      if (np > this.phase) {
+        this.phase = np; this.invuln = true; this.contactDmg = 0; this.ringLeft = 0; this.teleported = true; this.setState('phase');
+        BWC.Audio.sfx('roar'); G.shake(18); G.hitStop(0.08);
+        if (G.slowmo) G.slowmo(0.5, 0.4);
+        if (G.flashScreen) G.flashScreen('#ff5ad2', 0.34);
+        G.zoomPunch = Math.max(G.zoomPunch || 0, 0.1);
+        BWC.FX.ring(this.cx, this.cy, '#ff4dd2', 14, 340, 0.6, 9); BWC.FX.ring(this.cx, this.cy, '#ffffff', 8, 190, 0.42, 5); BWC.FX.burst(this.cx, this.cy, 'magenta', 34, 340, { r: 10 });
+        const p = G.player; if (p && p.alive) { const d = Math.sign(p.cx - this.cx) || 1; p.vx = d * 250; if (!p.onGround) p.vy = Math.min(p.vy, -140); }
+        G.onBossPhase(this, np);
+      }
+    }
+    drawAtmosphere(ctx, G) {
+      const A_ = A(), a = this.arena; if (!a) return; const t = this.t;
+      ctx.save();
+      const g = ctx.createLinearGradient(0, a.y1, 0, a.y2);
+      g.addColorStop(0, 'rgba(26,6,44,0.04)'); g.addColorStop(1, 'rgba(20,4,38,' + (0.24 + 0.08 * Math.sin(t * 2)).toFixed(3) + ')');
+      ctx.fillStyle = g; ctx.fillRect(a.x1 - 60, a.y1, a.x2 - a.x1 + 120, a.y2 - a.y1 + 30);
+      for (let i = 0; i < 10; i++) {
+        const span = a.x2 - a.x1, x = a.x1 + ((i * 137 + t * 22 * (i % 2 ? 1 : -1)) % span + span) % span;
+        const y = a.y2 - 30 - (i * 37) % 190 + Math.sin(t * 1.7 + i) * 14;
+        A_.drawGlow(ctx, 'magenta', x - 22, y - 22, 24, 0.12 + 0.08 * Math.sin(t * 3 + i));
+      }
+      ctx.restore();
+    }
+    drawTelegraph(ctx, G, p) {
+      if (!p) return;
+      const tele = this.tele(), k = Math.min(1, this.stateT / tele), blink = 0.5 + 0.5 * Math.sin(this.t * 30);
+      const near = Math.abs(p.cx - this.cx) < 124;
+      ctx.save();
+      if (this.attack === 'fan' && !near) {
+        const base = Math.atan2(p.cy - this.cy, p.cx - this.cx), volleys = this.phase >= 2 ? 2 : 1, n = 5;
+        ctx.lineCap = 'round'; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -this.stateT * 120;
+        for (let v = 0; v < volleys; v++) {
+          const off = v === 0 ? 0 : 0.2;
+          for (let i = 0; i < n; i++) {
+            const a = base + off + (i - (n - 1) / 2) * 0.15;
+            ctx.globalAlpha = 0.16 + 0.42 * k * (0.6 + 0.4 * blink); ctx.strokeStyle = '#ff7fe0'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(this.cx + Math.cos(a) * 30, this.cy - 4 + Math.sin(a) * 30); ctx.lineTo(this.cx + Math.cos(a) * 330, this.cy - 4 + Math.sin(a) * 330); ctx.stroke();
+          }
+        }
+        ctx.setLineDash([]);
+      } else if (this.attack === 'ring' && !near) {
+        const ang = Math.atan2(p.cy - this.cy, p.cx - this.cx), gapC = ang, gapHalf = 0.46, n = this.phase >= 3 ? 14 : 12, R = 92;
+        ctx.globalAlpha = 0.24 + 0.46 * k * (0.6 + 0.4 * blink);
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2; let d = a - gapC; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < gapHalf) continue;
+          ctx.fillStyle = '#ff7fe0'; ctx.beginPath(); ctx.arc(this.cx + Math.cos(a) * R, this.cy - 4 + Math.sin(a) * R, 4 + 3 * k, 0, 7); ctx.fill();
+        }
+        ctx.globalAlpha = 0.34 + 0.26 * Math.sin(this.t * 16); ctx.strokeStyle = '#8fffd0'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(this.cx, this.cy - 4, R, gapC - gapHalf, gapC + gapHalf); ctx.stroke();
+      } else {
+        // ближний удар: клинки-когти у Мурки
+        ctx.globalAlpha = 0.22 + 0.42 * k * blink; ctx.strokeStyle = '#ff9be6'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) { const yy = this.y + 12 + i * 12; ctx.beginPath(); ctx.moveTo(this.cx - 28, yy); ctx.lineTo(this.cx + 28, yy + 7); ctx.stroke(); }
+      }
+      ctx.restore();
     }
     draw(ctx, G) {
-      const A_ = A(), pose = this.state === 'cast' ? 'atk' : (Math.floor(this.t * 2) % 2 ? 'idle1' : 'idle0'); const spr = A_.SPR.murka[pose];
+      const A_ = A(), t = this.t, p = G.player;
+      // портал, отмечающий место появления
+      if (this.state === 'stalk') {
+        const gx = this.stalkX, gy = this.groundY, k = Math.min(1, this.stateT / this.stalkDur);
+        ctx.save();
+        BWC.Art.drawGlow(ctx, 'magenta', gx - 46, gy - 74, 52, 0.4 + 0.25 * k);
+        ctx.fillStyle = 'rgba(20,4,36,.62)'; ctx.beginPath(); ctx.ellipse(gx, gy - 26, 20 + 8 * k, 26 + 10 * k, 0, 0, 7); ctx.fill();
+        ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 22); ctx.strokeStyle = '#ff4dd2'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(gx, gy - 26, 26 + 10 * k, 30 + 12 * k, 0, 0, 7); ctx.stroke();
+        ctx.fillStyle = '#ff9be6'; ctx.beginPath(); ctx.arc(gx - 8, gy - 30, 3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(gx + 8, gy - 30, 3, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+      // следы когтей
+      for (const s of this.slashes) {
+        const k = s.t / 0.34, a = 1 - k; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#ff9be6'; ctx.lineWidth = 5 + 3 * (1 - k); ctx.lineCap = 'round';
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(s.x + i * 22 - s.dir * 18, this.groundY - 130 - i * 10 + k * 22); ctx.lineTo(s.x + i * 22 + s.dir * 16, this.groundY - 18 + i * 6 + k * 20); ctx.stroke(); }
+        ctx.restore();
+      }
+      if (this.state === 'phase') { const k = this.stateT; A_.drawGlow(ctx, 'magenta', this.cx - 120 - k * 60, this.cy - 120 - k * 60, 120 + k * 80, Math.max(0, 0.6 - k * 0.5)); }
+      const atk = this.state === 'cast', pose = atk ? 'atk' : (Math.floor(t * 2) % 2 ? 'idle1' : 'idle0'), spr = A_.SPR.murka[pose];
       const dx = Math.round(this.cx - 48), dy = Math.round(this.y + this.h - 96 + 2);
-      A_.drawGlow(ctx, 'magenta', this.cx - 60, this.cy - 50, 66, 0.28 + (this.state === 'cast' ? 0.3 : 0.05) * Math.sin(this.t * 8));
-      ctx.save(); ctx.globalAlpha = this.fade;
-      if (this.facing > 0) { ctx.translate(Math.round(this.cx), 0); ctx.scale(-1, 1); ctx.drawImage(spr, -48, dy, 96, 96); if (this.flashT > 0) ctx.drawImage(A_.whiteOf(spr), -48, dy, 96, 96); }
-      else { ctx.drawImage(spr, dx, dy, 96, 96); if (this.flashT > 0) ctx.drawImage(A_.whiteOf(spr), dx, dy, 96, 96); }
-      ctx.restore();
-      if (this.state === 'cast') { ctx.save(); ctx.font = 'bold 22px Consolas, monospace'; ctx.fillStyle = '#ff9be6'; ctx.textAlign = 'center'; ctx.fillText('✦', this.cx, this.y - 8 + Math.sin(this.t * 20) * 2); ctx.restore(); }
+      if (this.fade > 0.02) {
+        A_.drawGlow(ctx, 'magenta', this.cx - 60, this.cy - 50, 66, 0.28 + (atk ? 0.3 : 0.05) * Math.sin(t * 8));
+        ctx.save(); ctx.globalAlpha = this.fade;
+        if (this.facing > 0) { ctx.translate(Math.round(this.cx), 0); ctx.scale(-1, 1); ctx.drawImage(spr, -48, dy, 96, 96); if (this.flashT > 0) ctx.drawImage(A_.whiteOf(spr), -48, dy, 96, 96); }
+        else { ctx.drawImage(spr, dx, dy, 96, 96); if (this.flashT > 0) ctx.drawImage(A_.whiteOf(spr), dx, dy, 96, 96); }
+        ctx.restore();
+      }
+      if (atk) this.drawTelegraph(ctx, G, p);
     }
   }
 

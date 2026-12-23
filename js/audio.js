@@ -224,7 +224,12 @@
     shoot() { sfxTone(520, 0.09, { type: 'square', to: 240, gain: 0.08 }); },
     shock() { sfxNoise(0.25, { f: 500, fTo: 150, gain: 0.24 }); sfxTone(120, 0.25, { type: 'sine', to: 50, gain: 0.22 }); },
     teleport() { sfxTone(300, 0.18, { type: 'sine', to: 1200, gain: 0.09 }); sfxNoise(0.18, { f: 2000, fTo: 5000, ft: 'bandpass', gain: 0.07 }); },
-    fail() { sfxTone(300, 0.15, { type: 'square', to: 160, gain: 0.09 }); sfxTone(200, 0.2, { type: 'square', to: 110, gain: 0.08, wait: 0.12 }); }
+    fail() { sfxTone(300, 0.15, { type: 'square', to: 160, gain: 0.09 }); sfxTone(200, 0.2, { type: 'square', to: 110, gain: 0.08, wait: 0.12 }); },
+    sting() { sfxTone(70, 1.1, { type: 'sawtooth', to: 32, gain: 0.3, lp: 420, lpTo: 160, at: 0.02 }); sfxTone(110, 0.9, { type: 'triangle', to: 55, gain: 0.16 }); sfxNoise(0.7, { f: 900, fTo: 180, gain: 0.22, at: 0.03 }); sfxTone(660, 0.55, { type: 'sawtooth', to: 330, gain: 0.07, lp: 2400, wait: 0.05 }); },
+    phase() { sfxTone(140, 0.5, { type: 'sawtooth', to: 520, gain: 0.13, lp: 1600 }); sfxNoise(0.55, { f: 300, fTo: 3600, ft: 'bandpass', gain: 0.16, q: 1.4 }); sfxTone(60, 0.6, { type: 'sine', to: 34, gain: 0.3, wait: 0.42 }); },
+    thunder() { sfxNoise(1.6, { f: 460, fTo: 70, gain: 0.2, at: 0.02 }); sfxNoise(0.25, { f: 1800, fTo: 500, ft: 'bandpass', gain: 0.12 }); sfxTone(52, 1.2, { type: 'sine', to: 30, gain: 0.18, wait: 0.05 }); },
+    heartbeat() { sfxTone(58, 0.11, { type: 'sine', to: 40, gain: 0.22 }); sfxTone(52, 0.12, { type: 'sine', to: 36, gain: 0.16, wait: 0.16 }); },
+    win() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { sfxTone(f, 0.3, { type: 'triangle', gain: 0.12, wait: i * 0.09 }); sfxTone(f / 2, 0.34, { type: 'sine', gain: 0.1, wait: i * 0.09 }); }); sfxNoise(0.8, { f: 5000, ft: 'highpass', gain: 0.06, wait: 0.35 }); }
   };
   A.sfx = function (name) { if (!ctx || muted) return; const f = SFX[name]; if (f) { try { f(); } catch (e) { } } };
 })();

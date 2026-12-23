@@ -79,6 +79,7 @@
     el.banner.style.animation = 'none'; void el.banner.offsetWidth; el.banner.style.animation = '';
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => el.banner.classList.add('hidden'), 3300);
   };
+  UI.hideBanner = function () { clearTimeout(bannerTimer); el.banner.classList.add('hidden'); };
   UI.toast = function (sub, title) {
     el.toast.innerHTML = '<div class="t1">' + esc(title || '') + '</div><div class="t2">' + esc(sub || '') + '</div>';
     el.toast.classList.add('hidden'); void el.toast.offsetWidth; el.toast.classList.remove('hidden');
@@ -172,6 +173,7 @@
     el['story-text'].innerHTML = (st.text || []).map(UI.fmtTextItem).join('');
     el['story-hint'].textContent = 'Пробел / J / касание — далее';
     el['story-skip'].style.display = '';
+    const pn = el['story-panel']; pn.style.animation = 'none'; void pn.offsetWidth; pn.style.animation = '';
     UI.sceneKey = ''; UI.sceneT = 0;
   };
   UI.openCredits = function () {
@@ -196,7 +198,7 @@
 
   UI.openDialog = function (lines) {
     dlg.active = true; dlg.lines = (lines || []).map(l => Array.isArray(l) ? l : ['narr', l]); dlg.idx = 0; dlg.chars = 0; dlg.soundT = 0;
-    el.dialog.classList.remove('hidden'); UI.showDialogLine();
+    el.dialog.classList.remove('hidden'); el.dialog.style.animation = 'none'; void el.dialog.offsetWidth; el.dialog.style.animation = ''; UI.showDialogLine();
   };
   UI.showDialogLine = function () {
     const l = dlg.lines[dlg.idx] || ['narr', '']; const who = l[0] || 'narr', text = l[1] || '', side = l[2];
@@ -317,14 +319,16 @@
     // ---- полоса босса ----
     if (G2.boss && !G2.boss.dead) {
       const b = G2.boss, w = 520, x = 640 - w / 2, y = 100;
+      const fl = b.hpFlashT > 0 ? Math.min(1, b.hpFlashT / 0.24) : 0;
       const nm = b.name + (b.phaseNames && b.phaseNames[b.phase] ? ' · ' + b.phaseNames[b.phase] : (b.type === 'murka' && b.phase ? ' · Фаза ' + b.phase : ''));
-      txt(ctx, nm, 640, y - 12, 'bold 20px Georgia, "Times New Roman", serif', '#ffe6a8', 'center', 'rgba(8,4,20,.95)', 6);
+      txt(ctx, nm, 640 + (fl > 0 ? Math.sin(G2.time * 70) * fl * 2.5 : 0), y - 12, 'bold 20px Georgia, "Times New Roman", serif', fl > 0 ? '#ffffff' : '#ffe6a8', 'center', 'rgba(8,4,20,.95)', 6);
+      if (fl > 0) { ctx.save(); ctx.shadowColor = '#ff3b5a'; ctx.shadowBlur = 20 * fl; rr(ctx, x - 5, y - 5, w + 10, 28, 7); ctx.strokeStyle = 'rgba(255,120,140,' + (0.8 * fl).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
       rr(ctx, x - 5, y - 5, w + 10, 28, 7); ctx.fillStyle = 'rgba(8,5,20,.82)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,214,120,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
       rr(ctx, x, y, w, 18, 4); ctx.fillStyle = '#2a0f22'; ctx.fill();
       const fr = U.clamp(b.hp / b.maxHp, 0, 1);
-      if (fr > 0) { ctx.save(); rr(ctx, x, y, Math.max(4, w * fr), 18, 4); const bg = ctx.createLinearGradient(x, y, x, y + 18); bg.addColorStop(0, '#ff8a98'); bg.addColorStop(0.5, '#ff3b5a'); bg.addColorStop(1, '#a81c36'); ctx.fillStyle = bg; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + 2, y + 2, Math.max(0, w * fr - 4), 4); ctx.restore(); }
+      if (fr > 0) { ctx.save(); rr(ctx, x, y, Math.max(4, w * fr), 18, 4); const bg = ctx.createLinearGradient(x, y, x, y + 18); bg.addColorStop(0, '#ff8a98'); bg.addColorStop(0.5, '#ff3b5a'); bg.addColorStop(1, '#a81c36'); ctx.fillStyle = bg; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.5 * fl).toFixed(3) + ')'; ctx.fillRect(x + 2, y + 2, Math.max(0, w * fr - 4), 4); if (fl > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * fl).toFixed(3) + ')'; ctx.fillRect(x, y, w * fr, 18); } ctx.restore(); }
       const total = (b.type === 'murka' || b.type === 'lion') ? 3 : 0;
-      if (total) for (let i = 1; i < total; i++) { const mx = x + w * (1 - i / total); ctx.fillStyle = '#ffe6a8'; ctx.fillRect(mx - 1.5, y - 3, 3, 24); }
+      if (total) for (let i = 1; i < total; i++) { const mx = x + w * (1 - i / total); const pulse = 0.55 + 0.45 * Math.sin(G2.time * 4 + i); ctx.fillStyle = 'rgba(255,230,168,' + (0.45 + 0.55 * pulse).toFixed(3) + ')'; ctx.fillRect(mx - 1.5, y - 3, 3, 24); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(mx - 0.5, y - 3, 1, 24); }
     }
     // ---- тренировка ----
     if (G2.train) {
@@ -336,8 +340,25 @@
     }
     // ---- крупный текст (фазы боссов) ----
     if (G2.bigText && G2.bigText.t > 0) {
-      const bt = G2.bigText, a = Math.min(1, bt.t * 2.2) * Math.min(1, (bt.max - bt.t) * 2);
-      ctx.save(); ctx.globalAlpha = U.clamp(a, 0, 1); txt(ctx, bt.text, 640, 250, 'italic bold 46px Georgia, "Times New Roman", serif', bt.color || '#ffd76a', 'center', 'rgba(8,4,20,.95)', 8); ctx.restore();
+      const bt = G2.bigText, gone = bt.max - bt.t, a = Math.min(1, bt.t * 3.2) * Math.min(1, gone * 4 && 1);
+      const pop = 1 + 0.26 * Math.max(0, 1 - gone * 8);
+      const col = bt.color || '#ffd76a';
+      ctx.save(); ctx.globalAlpha = U.clamp(Math.min(1, gone * 12) * Math.min(1, bt.t * 3.5), 0, 1);
+      ctx.translate(640, 250); ctx.scale(pop, pop);
+      // подложка-сияние
+      ctx.save(); ctx.globalAlpha *= 0.55; const grd = ctx.createRadialGradient(0, -14, 20, 0, -14, 340); grd.addColorStop(0, 'rgba(8,4,22,.72)'); grd.addColorStop(1, 'rgba(8,4,22,0)'); ctx.fillStyle = grd; ctx.fillRect(-360, -110, 720, 190); ctx.restore();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = 'italic bold 50px Georgia, "Times New Roman", serif';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(8,4,20,.95)'; ctx.strokeText(bt.text, 0, 0);
+      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 24; ctx.fillStyle = col; ctx.fillText(bt.text, 0, 0); ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillText(bt.text, 0, -2);
+      // декоративные линии
+      ctx.strokeStyle = col; ctx.globalAlpha *= 0.55; ctx.lineWidth = 2;
+      const lw = Math.max(120, ctx.measureText(bt.text).width * 0.5 + 30) * Math.min(1, gone * 5);
+      ctx.beginPath(); ctx.moveTo(-lw, 14); ctx.lineTo(-40, 14); ctx.moveTo(40, 14); ctx.lineTo(lw, 14); ctx.stroke();
+      ctx.globalAlpha = U.clamp(Math.min(1, gone * 12) * Math.min(1, bt.t * 3.5), 0, 1);
+      if (bt.sub) { ctx.font = 'italic 22px Georgia, "Times New Roman", serif'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(8,4,20,.95)'; ctx.strokeText(bt.sub, 0, 42); ctx.fillStyle = '#f0e9ff'; ctx.fillText(bt.sub, 0, 42); }
+      ctx.restore();
     }
     // ---- подсказка внизу ----
     const action=G2.actionAt(p);

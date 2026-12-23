@@ -263,7 +263,7 @@
 
   // ================= ЗОНЫ УРОНА =================
   class Zone extends Ent {
-    constructor(o) { super('zone', o.x, o.y, o.w, o.h); this.delay = o.delay || 0.5; this.dur = o.dur || 0.22; this.dmg = o.dmg || 1; this.color = o.color || 'red'; this.struck = false; this.onStrike = o.onStrike || null; this.follow = o.follow || null; this.srcX = o.srcX !== undefined ? o.srcX : this.cx; this.knock = o.knock !== undefined ? o.knock : 1; }
+    constructor(o) { super('zone', o.x, o.y, o.w, o.h); this.t = 0; this.delay = o.delay || 0.5; this.dur = o.dur || 0.22; this.dmg = o.dmg || 1; this.color = o.color || 'red'; this.struck = false; this.onStrike = o.onStrike || null; this.follow = o.follow || null; this.srcX = o.srcX !== undefined ? o.srcX : this.cx; this.knock = o.knock !== undefined ? o.knock : 1; }
     update(dt, G) {
       this.t += dt; if (this.follow && this.follow.alive) { this.x = this.follow.cx - this.w / 2; }
       if (!this.struck && this.t >= this.delay) {
