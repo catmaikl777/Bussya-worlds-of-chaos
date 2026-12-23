@@ -209,7 +209,8 @@
       // переменная высота прыжка
       if (!jumpDown && this.vy < -230 && this.wallBoostT <= 0) this.vy = U.approach(this.vy, -230, 4200 * dt);
 
-      this.vy = Math.min(BWC.CFG.MAX_FALL, this.vy + BWC.CFG.GRAVITY * dt);
+      const gravScale = (G.levelDef && G.levelDef.gravity) || 1;
+      this.vy = Math.min(BWC.CFG.MAX_FALL, this.vy + BWC.CFG.GRAVITY * gravScale * dt);
       const prevVy = this.vy, wasGround = this.onGround;
       W.moveBody(this, dt, G.visionOn(), {});
       if (this.onGround && !wasGround && prevVy > 420) { BWC.Audio.sfx('land'); FX.burst(this.cx, this.y + this.h, 'white', 6, 90, { r: 5, life: 0.22 }); this.landT = 0.12; }

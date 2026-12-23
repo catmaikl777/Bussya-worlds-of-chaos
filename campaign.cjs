@@ -74,6 +74,14 @@ const {pathToFileURL}=require('node:url');
         if(id===2 && a===level.actions[0])assert(!g.flags.l2Sphere,'force must not unlock door');
         else if(a.done)assert(g.flags[a.done],a.done);
       }
+      if(id===22){
+        move(34*32,640);level.tick(g,dt);settle();
+        for(let k=0;k<10&&!g.flags.defendDone;k++){
+          for(const e of g.ents)if(e.isEnemy&&!e.dead)e.die(g);
+          settle();level.tick(g,dt);settle();
+        }
+        assert(g.flags.defendDone,'defend');
+      }
       if(id===7)continue;
       for(const gem of g.ents.filter(e=>e.type==='emerald')){g.collectEmerald(gem);gem.dead=true;}
       assert(g.isDoorOpen(g.world,g.world.doors[0]),'gate');
@@ -84,7 +92,7 @@ const {pathToFileURL}=require('node:url');
       const s=Save.migrate({progressRevision:1,started:true,level,flags,cp:{x:550,y:690,idx:1}});
       if(s.level!==expected||s.cp.x!==0)throw Error('migration '+expected);
     }
-    return '19 stages, E, touch, lessons, seals, 7 gems, ending and migration OK: '+route.join(' > ');
+    return '23 stages, E, touch, lessons, seals, 7 gems, ending and migration OK: '+route.join(' > ');
   }));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

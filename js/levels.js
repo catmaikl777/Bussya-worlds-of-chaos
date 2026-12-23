@@ -25,7 +25,7 @@
     ctx.drawImage(frames[G.time%4<.15?1:0],-32,-62,64,64);ctx.restore();
   }
   // Numeric IDs remain stable for saves; the route defines display order.
-  const route = [9,10,1,11,2,12,3,13,14,15,16,4,17,5,18,6,19,7,8];
+  const route = [20,9,10,1,11,2,12,3,13,14,15,16,4,23,21,17,22,5,18,6,19,7,8];
 
   // ============================================================
   // УРОВЕНЬ 1. ЛЕС ЛУТТИАНЫ
@@ -335,7 +335,7 @@
     LEVELS.push({
       id: 17, name: 'Ночная Деревня', chapter: 'Глава 7', theme: 'night', music: 'night',
       w: b.w, h: b.h, map: b.build(), player: 'mother', start: { x: 3 * T + 5, y: 20 * T }, allowSwap: false, hasStealth: true,
-      intro: () => [...S.L5_intro(), ...S.L5_intro_hint()],
+      intro: () => S.L5_intro_hint(),
       hints: [
         { x1: 0, x2: 99999, text: 'Прячьтесь в тенях (тёмные зоны): теневые враги не видят вас, пока вы в тени' }
       ],
@@ -348,7 +348,7 @@
         if (G.scriptBusy() || G.bossActive) return;
         if (!f.murkaWhisper && p.cx > 65 * T && p.cx < 70 * T) { G.runScript(S.L5_murka()); return; }
       },
-      objective:G=>G.flags.shamanMet?'За воротами вас ждёт Мурка-Тень':G.flags.murkaWhisper?'Найдите дом Шаманки':'Пройдите деревню, прячась в тенях',
+      objective:G=>G.flags.shamanMet?'Тени уже у площади — спешите к воротам':G.flags.murkaWhisper?'Найдите дом Шаманки':'Пройдите деревню, прячась в тенях',
       drawExtra(ctx, G) {
         const t = G.time, A = BWC.Art, gy = 20 * T;
         // дома деревни
@@ -755,12 +755,249 @@
     drawExtra(c,G){actor(c,G,'ugol',10,20);}
   });
 
+  // ============================================================
+  // СЮЖЕТНЫЕ УРОВНИ-СЦЕНЫ: у каждого своя механика
+  // ============================================================
+
+  // --- 20. ПУСТОТА ДО МИРА (пролог: низкая гравитация, три искры) ---
+  journey(20,'Пустота до мира','void',74,(b,{gap,skip,step,marks,ledges})=>{
+    gap(12,10);gap(33,10);gap(55,9);
+    ledges([13,17,3],[18,15,3],[34,17,3],[39,15,3],[56,17,3],[60,15,3]);
+    marks('c',9,29,49);marks('B',2,24,44,67);
+  },{
+    gravity:0.42,
+    actions:[
+      point(7,20,'Коснуться искры Буси',G=>G.runScript(S.P0_busia()),'p0b',104),
+      point(27,20,'Коснуться тёмной материи',G=>G.runScript(S.P0_lion()),'p0l',104),
+      point(47,20,'Коснуться точки расширения',G=>G.runScript(S.P0_expand()),'p0e',104),
+      point(66,20,'Создать три вселенные',G=>{
+        if(!(G.flags.p0b&&G.flags.p0l&&G.flags.p0e))return G.whisper('Сначала коснитесь трёх искр');
+        G.runScript(S.P0_create());
+      },'p0done',118)
+    ],
+    doorOpen:G=>!!G.flags.p0done,
+    objective(G){
+      if(G.flags.p0done)return exit;
+      const n=(G.flags.p0b?1:0)+(G.flags.p0l?1:0)+(G.flags.p0e?1:0);
+      return n<3?'Коснитесь трёх искр мироздания: '+n+' / 3':'Создайте три вселенные у алтаря';
+    },
+    hints:guide('В пустоте прыжки легче: удерживайте прыжок, чтобы парить дольше.'),
+    drawExtra(ctx,G){
+      const t=G.time,A=BWC.Art,gy=20*T,f=G.flags;
+      const orb=(tx,tone,on)=>{
+        const ox=tx*T+16,oy=gy-46;
+        if(on){
+          A.drawGlow(ctx,tone,ox-64,oy-64,70,0.5+0.15*Math.sin(t*3+tx));
+          ctx.save();ctx.strokeStyle='#ffffff';ctx.globalAlpha=0.55+0.25*Math.sin(t*4);ctx.lineWidth=2;
+          ctx.beginPath();ctx.ellipse(ox,oy,28,9,Math.sin(t*1.3+tx)*0.7,0,7);ctx.stroke();ctx.restore();
+          A.drawGlow(ctx,'white',ox-14,oy-14,16,0.9);
+        }else A.drawGlow(ctx,tone,ox-18,oy-18,20,0.22+0.08*Math.sin(t*2+tx));
+      };
+      orb(7,'green',!f.p0b);orb(27,'red',!f.p0l);orb(47,'cyan',!f.p0e);
+      // алтарь творения
+      const ax=66*T+16;
+      A.drawGlow(ctx,f.p0done?'green':'purple',ax-130,gy-150,140,0.32+0.1*Math.sin(t*2));
+      ctx.save();
+      ctx.strokeStyle=f.p0done?'#9dffd0':'#c9a8ff';ctx.lineWidth=3;ctx.globalAlpha=0.6+0.25*Math.sin(t*3);
+      for(let i=0;i<3;i++)ctx.strokeRect(ax-52-i*10,gy-12-i*6,104+i*20,10+i*4);
+      if(!f.p0done)for(let i=0;i<7;i++){const a=t*0.9+i*Math.PI*2/7;A.drawGlow(ctx,'green',ax+Math.cos(a)*46-8,gy-72+Math.sin(a)*16-8,10,0.55);}
+      ctx.restore();
+      // звёздная пыль
+      for(let i=0;i<18;i++){const sx=(i*263+t*20*(i%2?1:-1))%(74*T);A.drawGlow(ctx,i%3?'purple':'cyan',sx,gy-40-((i*97)%300)+Math.sin(t*1.4+i)*8,6,0.3+0.2*Math.sin(t*2+i));}
+    }
+  });
+
+  // --- 23. ОБВАЛ (погоня: стена тьмы наступает справа налево... наоборот) ---
+  journey(23,'Обвал','crystal',118,(b,{gap,step,marks,ledges})=>{
+    gap(22,6);gap(48,8);gap(74,7);gap(96,8);
+    step(14,4,2);step(38,5,3);step(62,4,2);step(88,5,3);
+    ledges([48,18,3],[53,17,3],[74,18,3],[79,17,3],[96,18,3],[101,17,3]);
+    marks('c',10,36,60,86,110);marks('m',30,70,92);marks('B',5,28,56,82,108,115);
+  },{
+    intro:S.obval_intro,outro:S.obval_outro,
+    actions:[point(109,20,'Вырваться из зала',G=>{
+      if(G.flags.obvalDone)return;
+      G.flags.obvalDone=true;BWC.Audio.setIntensity(0);G.flashScreen('#ffffff',0.35);G.shake(10);G.updateObjective();
+    },'obvalDone',104)],
+    doorOpen:G=>!!G.flags.obvalDone,
+    onLoad(G){this.chase={active:false,x:-9999,t:0,cool:0,sT:0};},
+    tick(G,dt){
+      const p=G.player,f=G.flags,ch=this.chase;
+      if(f.obvalDone||!p.alive){if(ch)ch.active=false;return;}
+      if(G.scriptBusy())return;
+      if(!ch.active&&p.cx>8*T){ch.active=true;ch.x=Math.max(-60,p.cx-580);ch.t=0;ch.cool=0;ch.sT=0;G.whisper('Зал рушится — беги!');BWC.Audio.setIntensity(2);G.shake(10);}
+      if(!ch.active)return;
+      ch.t+=dt;
+      const sp=112+Math.min(46,ch.t*2.4);
+      if(ch.cool>0)ch.cool-=dt;else ch.x+=sp*dt;
+      const dist=p.cx-(ch.x+26);
+      if(dist<260){ch.sT-=dt;if(ch.sT<=0){ch.sT=0.22;G.shake(4*(1-dist/260));}}
+      if(dist<0&&ch.cool<=0){
+        if(p.hurt(1,ch.x-30)){ch.cool=1.0;G.shake(9);BWC.FX.burst(p.cx-20,p.cy,'purple',16,220,{r:9});}
+        else ch.cool=0.25;
+      }
+    },
+    objective(G){
+      if(G.flags.obvalDone)return exit;
+      return this.chase&&this.chase.active?'Бегите вправо! Стена тьмы не должна настигнуть':'Выйдите к порталу на другом конце зала';
+    },
+    hints:guide('Бегите вправо без остановки: рывок (K) помогает оторваться от тьмы.'),
+    drawExtra(ctx,G){
+      const ch=this.chase;if(!ch||!ch.active||G.flags.obvalDone)return;
+      const W=G.world,t=G.time,x=ch.x,H=W.ph,A=BWC.Art;
+      const edge=y=>x+18+Math.sin(y*0.045+t*6)*10+Math.sin(y*0.11-t*4.4)*6;
+      ctx.save();
+      const g=ctx.createLinearGradient(x-300,0,x+24,0);
+      g.addColorStop(0,'rgba(10,3,26,0)');g.addColorStop(0.55,'rgba(16,5,38,0.78)');g.addColorStop(1,'rgba(44,10,84,0.97)');
+      ctx.fillStyle=g;ctx.fillRect(x-300,0,324,H);
+      ctx.fillStyle='#0b0418';ctx.beginPath();ctx.moveTo(x+24,0);
+      for(let y=0;y<=H;y+=22)ctx.lineTo(edge(y),y);
+      ctx.lineTo(x-50,H);ctx.lineTo(x-50,0);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='rgba(190,110,255,'+(0.55+0.3*Math.sin(t*9)).toFixed(3)+')';ctx.lineWidth=4;ctx.beginPath();let first=true;
+      for(let y=0;y<=H;y+=22){const px=edge(y);if(first){ctx.moveTo(px,y);first=false;}else ctx.lineTo(px,y);}
+      ctx.stroke();
+      for(let i=0;i<16;i++){const yy=(i*61+t*70)%H;A.drawGlow(ctx,'magenta',x+6+Math.sin(i*2.3+t*3)*14-12,yy-12,14,0.5);}
+      for(let i=0;i<10;i++){const yy=(i*97+t*40)%H;ctx.fillStyle='rgba(255,120,220,'+(0.35+0.25*Math.sin(t*7+i)).toFixed(3)+')';ctx.beginPath();ctx.arc(edge(yy)-6,yy,3+(i%3),0,7);ctx.fill();}
+      ctx.restore();
+    }
+  });
+
+  // --- 21. КОЛЫБЕЛЬ (тихий обход: зажечь четыре фонаря и подойти к колыбели) ---
+  journey(21,'Колыбель','night',64,(b,{step,marks})=>{
+    step(22,4,2);step(42,4,3);
+    marks('c',12,34,52);marks('B',6,30,48);
+  },{
+    intro:S.birth_intro,
+    actions:[
+      point(10,20,'Зажечь фонарь',G=>G.runScript(S.birth_lantern(0)),'lant1',96),
+      point(24,18,'Зажечь фонарь',G=>G.runScript(S.birth_lantern(1)),'lant2',96),
+      point(38,20,'Зажечь фонарь',G=>G.runScript(S.birth_lantern(2)),'lant3',96),
+      point(44,17,'Зажечь фонарь',G=>G.runScript(S.birth_lantern(3)),'lant4',96),
+      point(56,20,'Подойти к колыбели',G=>{
+        if(!(G.flags.lant1&&G.flags.lant2&&G.flags.lant3&&G.flags.lant4))return G.whisper('Сначала зажгите все четыре фонаря');
+        G.runScript(S.L5_intro());
+      },'born',120)
+    ],
+    doorOpen:G=>!!G.flags.born,
+    objective(G){
+      if(G.flags.born)return exit;
+      const n=(G.flags.lant1?1:0)+(G.flags.lant2?1:0)+(G.flags.lant3?1:0)+(G.flags.lant4?1:0);
+      return n<4?'Зажгите фонари у домов: '+n+' / 4':'Подойдите к колыбели у дома Шаманки';
+    },
+    hints:guide('Фонари зажигаются клавишей E. Когда вспыхнут все четыре — подойдите к колыбели.'),
+    drawExtra(ctx,G){
+      const t=G.time,A=BWC.Art,gy=20*T,f=G.flags;
+      const house=(x,w,h,roof,lit,seed)=>{
+        ctx.save();
+        ctx.fillStyle='#1b2450';ctx.fillRect(x,gy-h,w,h);
+        ctx.fillStyle='#232e63';for(let i=0;i<4;i++)ctx.fillRect(x+6,gy-h+12+i*24,w-12,2);
+        ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-14,gy-h);ctx.lineTo(x+w/2,gy-h-h*0.42);ctx.lineTo(x+w+14,gy-h);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#0e1538';ctx.beginPath();ctx.moveTo(x+w/2,gy-h-h*0.42);ctx.lineTo(x+w+14,gy-h);ctx.lineTo(x+w*0.62,gy-h);ctx.closePath();ctx.fill();
+        for(let i=0;i<2;i++){const wx=x+16+i*(w-52),wy=gy-h+30;ctx.fillStyle=lit?'#ffc857':'#28325e';ctx.fillRect(wx,wy,20,24);if(lit)A.drawGlow(ctx,'gold',wx-12,wy-10,40,0.24+0.06*Math.sin(t*3+i+seed));}
+        ctx.restore();
+      };
+      house(40,140,112,'#7a2a3a',f.lant1,1);house(430,150,126,'#5a2a6a',f.lant2,2);
+      house(900,150,120,'#3a2a7a',f.lant3,3);house(1520,150,124,'#6a2a4a',f.lant4,4);
+      // дом Шаманки и колыбель
+      const hx=57*T+16;
+      A.drawGlow(ctx,'purple',hx-110,gy-140,100,0.26+0.08*Math.sin(t*2));
+      ctx.save();ctx.fillStyle='#2c2650';ctx.fillRect(hx-90,gy-134,180,134);ctx.fillStyle='#3a326a';for(let i=0;i<6;i++)ctx.fillRect(hx-84,gy-124+i*20,168,2);
+      ctx.fillStyle='#4a3a7a';ctx.beginPath();ctx.moveTo(hx-112,gy-134);ctx.lineTo(hx,gy-200);ctx.lineTo(hx+112,gy-134);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#2e2456';ctx.beginPath();ctx.moveTo(hx,gy-200);ctx.lineTo(hx+112,gy-134);ctx.lineTo(hx+42,gy-134);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#161032';ctx.fillRect(hx-20,gy-64,40,64);ctx.fillStyle='#ffc857';ctx.fillRect(hx-14,gy-58,28,5);
+      ctx.restore();
+      const cx=56*T+16,lx=(f.lant1?1:0)+(f.lant2?1:0)+(f.lant3?1:0)+(f.lant4?1:0);
+      A.drawGlow(ctx,lx>=4?'gold':'purple',cx-40,gy-56,44,0.3+0.12*Math.sin(t*3)+(lx>=4?0.25:0));
+      ctx.save();ctx.fillStyle='#3a2a66';ctx.fillRect(cx-24,gy-20,48,20);ctx.fillStyle='#5a4690';ctx.fillRect(cx-26,gy-24,52,6);
+      ctx.fillStyle='#ffd76a';ctx.beginPath();ctx.arc(cx,gy-30,8,0,7);ctx.fill();ctx.restore();
+      // фонари на столбах
+      const lamps=[[10,20,f.lant1],[24,18,f.lant2],[38,20,f.lant3],[44,17,f.lant4]];
+      for(const [tx,surf,on] of lamps){
+        const px=tx*T+16,base=surf*T,top=base-42;
+        ctx.save();ctx.fillStyle='#2a2350';ctx.fillRect(px-3,top,6,42);ctx.fillRect(px-9,top-4,18,5);
+        ctx.fillStyle=on?'#ffd76a':'#444a72';ctx.beginPath();ctx.arc(px,top+6,7,0,7);ctx.fill();
+        ctx.restore();
+        if(on){A.drawGlow(ctx,'gold',px-40,top-32,44,0.5+0.15*Math.sin(t*5+tx));for(let i=0;i<5;i++){const a=t*1.6+i*1.257;A.drawGlow(ctx,'gold',px+Math.cos(a)*20-4,top+6+Math.sin(a)*14-4,6,0.4);}}
+      }
+      // светлячки
+      for(let i=0;i<12;i++){const fx=(i*173+t*14*(i%2?1:-1)+64*T)%(64*T);A.drawGlow(ctx,'gold',fx,gy-70-((i*61)%180)+Math.sin(t*1.6+i)*10,5,0.32+0.22*Math.sin(t*2+i));}
+    }
+  });
+
+  // --- 22. ОСАДА НОЧНОЙ ДЕРЕВНИ (волны теней: удержать площадь) ---
+  journey(22,'Осада Ночной Деревни','night',90,(b,{step,marks})=>{
+    marks('c',12,28,82);marks('h',40,58);marks('m',34,64);marks('B',6,20,44,56,76,86);
+  },{
+    intro:S.defend_intro,
+    onLoad(G){this.def={wave:0,ids:[],left:0,active:false};},
+    startWave(G,n){
+      const d=this.def;d.wave=n;G.flags.defendWave=n;d.ids=[];
+      const ns=n===1?3:n===2?4:5,nf=n===1?0:n===2?1:2;
+      for(let i=0;i<ns;i++){const left=i%2===0;const x=(left?32+i*2:78-i*2)*T;const s=new BWC.Ent.Shadow(x,17*T+(i%3)*26);G.ents.push(s);d.ids.push(s.id);}
+      for(let i=0;i<nf;i++){const fl=new BWC.Ent.Flyer((i%2?36:74)*T,(13+i)*T);G.ents.push(fl);d.ids.push(fl.id);}
+      d.left=d.ids.length;
+      G.whisper('Волна '+n+' / 3!');BWC.Audio.sfx('roar');BWC.FX.ring(G.player.cx,360,'#b25cff',20,300,0.6,8);G.shake(8);
+    },
+    tick(G,dt){
+      const p=G.player,f=G.flags,d=this.def;
+      if(f.defendDone||!p.alive)return;
+      if(G.scriptBusy())return;
+      if(!d.active){
+        if(p.cx>30*T){
+          d.active=true;G.arenaLock={x1:30*T,x2:80*T};BWC.Audio.setIntensity(2);
+          G.flashScreen('#b25cff',0.25);G.shake(10);
+          this.startWave(G,Math.max(1,f.defendWave||1));
+        }
+        return;
+      }
+      d.left=G.ents.filter(e=>!e.dead&&d.ids.includes(e.id)).length;
+      if(d.left===0){
+        if(d.wave>=3){d.active=false;G.arenaLock=null;BWC.Audio.setIntensity(0);G.runScript(S.defend_outro());}
+        else this.startWave(G,d.wave+1);
+      }
+    },
+    doorOpen:G=>!!G.flags.defendDone,
+    objective(G){
+      const d=this.def,f=G.flags;
+      if(f.defendDone)return exit;
+      if(d&&d.active)return 'Волна '+d.wave+' / 3 — теней осталось: '+d.left;
+      return 'Выйдите на площадь деревни и отразите тени';
+    },
+    hints:guide('Тени лезут с двух сторон. Бейте когтями (J), помогают рывок (K) и Вспышка (L).'),
+    drawExtra(ctx,G){
+      const t=G.time,A=BWC.Art,gy=20*T,d=this.def;
+      const house=(x,w,h,roof,lit,seed)=>{
+        ctx.save();
+        ctx.fillStyle='#1b2450';ctx.fillRect(x,gy-h,w,h);
+        ctx.fillStyle='#232e63';for(let i=0;i<4;i++)ctx.fillRect(x+6,gy-h+12+i*24,w-12,2);
+        ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-14,gy-h);ctx.lineTo(x+w/2,gy-h-h*0.42);ctx.lineTo(x+w+14,gy-h);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#0e1538';ctx.beginPath();ctx.moveTo(x+w/2,gy-h-h*0.42);ctx.lineTo(x+w+14,gy-h);ctx.lineTo(x+w*0.62,gy-h);ctx.closePath();ctx.fill();
+        for(let i=0;i<2;i++){const wx=x+16+i*(w-50),wy=gy-h+30;ctx.fillStyle=lit?'#ffc857':'#28325e';ctx.fillRect(wx,wy,20,24);if(lit)A.drawGlow(ctx,'gold',wx-12,wy-10,38,0.22+0.06*Math.sin(t*3+i+seed));}
+        ctx.restore();
+      };
+      // дома за площадью (не перекрывают землю)
+      const lit=!G.bossActive;
+      house(40,150,118,'#7a2a3a',true,1);house(360,160,130,'#5a2a6a',true,2);
+      house(1120,170,136,'#3a2a7a',true,3);house(1460,160,124,'#6a2a4a',true,4);
+      house(1900,170,130,'#7a3a2a',true,5);house(2300,160,120,'#2a3a7a',true,6);house(2600,150,112,'#6a2a4a',true,7);
+      // границы площади, пока идёт осада
+      if(d&&d.active){
+        for(const bx of [30*T,80*T]){
+          ctx.save();ctx.globalAlpha=0.35+0.2*Math.sin(t*6);const g=ctx.createLinearGradient(bx-30,0,bx+30,0);
+          g.addColorStop(0,'rgba(178,92,255,0)');g.addColorStop(0.5,'rgba(178,92,255,0.55)');g.addColorStop(1,'rgba(178,92,255,0)');
+          ctx.fillStyle=g;ctx.fillRect(bx-30,gy-360,60,360);ctx.restore();
+        }
+      }
+      for(let i=0;i<10;i++){const fx=(i*199+t*12*(i%2?1:-1)+90*T)%(90*T);A.drawGlow(ctx,'gold',fx,gy-80-((i*67)%150)+Math.sin(t*1.5+i)*8,5,0.25+0.15*Math.sin(t*2+i));}
+    }
+  });
+
   const byId = new Map(LEVELS.map(level=>[level.id,level]));
   LEVELS.splice(0,LEVELS.length,...route.map(id=>byId.get(id)));
   LEVELS.byId = id=>byId.get(id);
   LEVELS.forEach((def,i)=>{
     def.number=i+1;
-    def.chapter='Акт '+(i<7?'I':i<12?'II':i<16?'III':'IV')+' · '+def.number+'/'+LEVELS.length;
+    def.chapter='Акт '+(i<8?'I':i<14?'II':i<20?'III':'IV')+' · '+def.number+'/'+LEVELS.length;
     def.next=LEVELS[i+1]?.id;
   });
 })();
