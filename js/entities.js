@@ -162,23 +162,25 @@
   // ================= ПРЕДМЕТЫ =================
   class Pickup extends Ent {
     constructor(type, x, y) {
-      const sz = type === 'emerald' ? 26 : 20; super('pickup', x, y, sz, sz); this.type = type; this.by = y; this.taken = false;
+      const sz = type === 'emerald' ? 26 : (type === 'shard' ? 18 : 20); super('pickup', x, y, sz, sz); this.type = type; this.by = y; this.taken = false;
     }
     update(dt, G) {
       this.t += dt; this.y = this.by + Math.sin(this.t * 2.6) * 4;
       const p = G.player; if (!p.alive || this.taken) return;
-      const mrg = this.type === 'emerald' ? 12 : 4;
+      const mrg = this.type === 'emerald' ? 12 : (this.type === 'shard' ? 10 : 4);
       if (!U.aabb({ x: this.x - mrg, y: this.y - mrg, w: this.w + mrg * 2, h: this.h + mrg * 2 }, p)) return;
       if (this.type === 'heart') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 2); BWC.Audio.sfx('pickup'); FX.text(this.cx, this.y - 6, '+2 HP', '#ff8fa8'); this.taken = true; this.dead = true; FX.burst(this.cx, this.cy, 'red', 10, 130); if (G.flags && this.tx !== undefined) { (G.flags.taken = G.flags.taken || []).push('h:' + G.levelId + ':' + this.tx + ',' + this.ty); } }
       else if (this.type === 'mana') {
         if (p.mana >= p.maxMana) return; p.mana = Math.min(p.maxMana, p.mana + 45); BWC.Audio.sfx('mana'); FX.text(this.cx, this.y - 6, '+45 маны', '#8fdcff'); this.taken = true; this.dead = true; FX.burst(this.cx, this.cy, 'blue', 10, 130); if (G.flags && this.tx !== undefined) { (G.flags.taken = G.flags.taken || []).push('m:' + G.levelId + ':' + this.tx + ',' + this.ty); }
       } else if (this.type === 'emerald') { this.taken = true; this.dead = true; G.collectEmerald(this); }
+      else if (this.type === 'shard') { this.taken = true; this.dead = true; G.collectShard(this); }
     }
     draw(ctx, G) {
       const A = BWC.Art, bob = Math.sin(this.t * 2.6);
       if (this.type === 'emerald') {
         A.drawGlow(ctx, 'green', this.cx, this.cy, 46 + bob * 4, 0.55); ctx.drawImage(A.SPR.emerald[Math.floor(this.t * 7) % 5], this.cx - 16, this.y - 3 + bob * 2);
       } else if (this.type === 'heart') { A.drawGlow(ctx, 'red', this.cx, this.cy, 26, 0.35); ctx.drawImage(A.SPR.heart[Math.floor(this.t * 3) % 2], this.cx - 12, this.y - 2); }
+      else if (this.type === 'shard') { A.drawGlow(ctx, 'cyan', this.cx - 22, this.cy - 22, 24, 0.4 + 0.2 * Math.sin(this.t * 4)); ctx.save(); ctx.globalAlpha = 0.8 + 0.2 * Math.sin(this.t * 5); ctx.drawImage(A.SPR.star, this.cx - 11, this.cy - 11, 22, 22); ctx.restore(); }
       else { A.drawGlow(ctx, 'blue', this.cx, this.cy, 26, 0.35); ctx.drawImage(A.SPR.mana[Math.floor(this.t * 6) % 4], this.cx - 12, this.y - 2); }
     }
   }
@@ -225,7 +227,11 @@
       if (!this.ignoreWalls && W.rectSolid(this.cx - 2, this.cy - 2, 4, 4, false)) { this.expire(G); return; }
       if (this.owner === 'enemy') {
         const p = G.player;
-        if (p.alive && U.circRect(this.cx, this.cy, this.r * 0.8, p)) { if (p.hurt(this.dmg, this.cx)) { this.expire(G); return; } }
+        if (p.alive && U.circRect(this.cx, this.cy, this.r * 0.8, p)) {
+          // Рывок сквозь снаряд в последний миг — идеальное уклонение.
+          if (p.state === 'dash' && G.onPerfectDodge) { G.onPerfectDodge(p); this.expire(G); return; }
+          if (p.hurt(this.dmg, this.cx)) { this.expire(G); return; }
+        }
       } else {
         for (const e of G.ents) {
           if (e.dead || !e.isEnemy || e.invuln || this.hitIds.has(e.id)) continue;
@@ -271,7 +277,7 @@
         FX.ring(this.cx, this.cy, this.color === 'gold' ? '#ffd76a' : '#ff5a7a', 10, Math.max(this.w, this.h) * 0.7, 0.35, 5);
         FX.burst(this.cx, this.cy, 'orange', 16, 240, { r: 8 }); FX.burst(this.cx, this.cy, 'red', 10, 160, { r: 8 });
         const p = G.player;
-        if (p.alive && U.aabb(this, p)) p.hurt(this.dmg, this.cx);
+        if (p.alive && U.aabb(this, p)) { if (p.state === 'dash' && G.onPerfectDodge) G.onPerfectDodge(p); else p.hurt(this.dmg, this.cx); }
         if (this.onStrike) this.onStrike(this, G);
       }
       if (this.t >= this.delay + this.dur) this.dead = true;
@@ -328,6 +334,7 @@
       for (const s of S.h) if (taken.indexOf('h:' + G.levelId + ':' + s.tx + ',' + s.ty) < 0) { const pk = new Pickup('heart', s.x + 6, s.y + 6); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
       for (const s of S.m) if (taken.indexOf('m:' + G.levelId + ':' + s.tx + ',' + s.ty) < 0) { const pk = new Pickup('mana', s.x + 6, s.y + 6); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
       for (const s of S.E) if (taken.indexOf('E:' + s.tx + ',' + s.ty) < 0) { const pk = new Pickup('emerald', s.x + 3, s.y + 3); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
+      for (const s of S.o || []) if (!Array.isArray(flags.shardKeys) || !flags.shardKeys.includes('o:' + G.levelId + ':' + s.tx + ',' + s.ty)) { const pk = new Pickup('shard', s.x + 7, s.y + 7); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
       // восстановление нажатых плит
       if (flags.plates) for (const key of flags.plates) { const p = key.split(','); const pl = W.plates.find(q => q.tx === +p[0] && q.ty === +p[1]); if (pl && !pl.pressed) { pl.pressed = true; W.platesPressed++; } }
     }

@@ -12,6 +12,7 @@
     // Эпичные эффекты: вспышка экрана, замедление, кинополосы, наезд камеры, молнии.
     flash: { a: 0, color: '#ffffff' }, slowT: 0, slowScale: 1, cineT: 0, cineMax: 0, zoomPunch: 0,
     lightningT: 4, lightningFlash: 0, heartT: 0,
+    says: [], bossRun: null, badEndToast: false,
     controlsFrom: 'title', exiting: false, timers: [], debug: {}
   };
 
@@ -119,13 +120,14 @@
   G.handlePending = function () {
     if (BWC.UI.scriptActive()) return;
     if (G.pendingFinal) { G.pendingFinal = false; G.startLevel(8, { intro: true }); return; }
-    if (G.finishing) { G.finishing = false; G.toTitle(); }
+    if (G.finishing) { G.finishing = false; const bad = G.badEndToast; G.badEndToast = false; G.toTitle(); if (bad) BWC.UI.toast('Лев666 победил в Торге. Истинная концовка ждёт за другим выбором.', 'Плохая концовка'); }
   };
 
   // ================= МЕНЮ И ПЕРЕХОДЫ =================
   G.toTitle = function () {
     G.timers.length = 0; BWC.Input.clearPressed();
     G.state = 'title'; G.world = null; G.player = null; G.boss = null; G.ents = []; G.levelDef = null; G.train = null; G.arenaLock = null; G.partnerChar = null; G.exiting = false; G.pendingFinal = false;
+    G.says = []; G.bossRun = null;
     G.resetSpectacle(); BWC.FX.reset(); BWC.UI.hideAllOverlays(); BWC.UI.showTitle();
     BWC.Audio.setIntensity(0); BWC.Audio.playMusic('forest', 0);
   };
@@ -205,6 +207,7 @@
     G.camera.x = U.clamp(cx - 640, 0, Math.max(0, G.world.pw - 1280));
     G.camera.y = U.clamp(bottom - 120 - 360, 0, Math.max(0, G.world.ph - 720));
     G.objective = ''; G.deadT = 0; G.bigText.t = 0; G.hurtFlash = 0; G.hitStopT = 0; G.shakeT = 0;
+    G.says = []; G.bossRun = null;
     G.resetSpectacle(); G.lightningT = U.rand(2.5, 6);
   };
   G.beginPlay = function () {
@@ -236,7 +239,15 @@
     go();
   };
   G.gotoFinal = function () { G.save.best[G.levelId] = G.levelTime; G.pendingFinal = true; };
-  G.finishGame = function () { G.save.best[8] = G.levelTime; G.save.completed = true; G.flags.completed = true; G.saveSnapshot(); G.finishing = true; };
+  G.finishGame = function () { G.save.best[8] = G.levelTime; G.save.completed = true; G.save.goodEnd = true; G.flags.completed = true; G.saveSnapshot(); G.finishing = true; };
+  G.playBadEnding = function () {
+    if (G.flags.badEnded) return;
+    G.flags.badEnded = true; G.flags.badEnd = true; G.save.badEnd = true;
+    const b = G.boss; if (b) { b.dead = true; b.invuln = true; b.illusion = null; G.boss = null; }
+    G.arenaLock = null; G.train = null; BWC.Audio.setIntensity(0); BWC.Audio.sfx('bossDown');
+    G.shake(18); G.slowmo(0.6, 0.3); G.flashScreen('#ff2a4a', 0.5); G.punch(0.14);
+    G.runScript(BWC.Story.bad_ending(), () => { G.saveSnapshot(); G.badEndToast = true; G.finishing = true; });
+  };
 
   // ================= СКРИПТЫ =================
   G.scriptBusy = function () { return BWC.UI.scriptActive(); };
@@ -314,7 +325,17 @@
     let hitAny = false;
     for (const e of G.ents) {
       if (e.dead) continue;
-      if (e.kind === 'projectile' && e.owner === 'enemy') { if (U.aabb(box, e)) { e.dead = true; BWC.FX.burst(e.cx, e.cy, 'white', 5, 110, { r: 6 }); } continue; }
+      if (e.kind === 'projectile' && e.owner === 'enemy') {
+        // Удар когтями отражает вражеские снаряды обратно во врага.
+        if (U.aabb(box, e) && !p.attackHitIds.has('pr' + e.id)) {
+          p.attackHitIds.add('pr' + e.id);
+          e.owner = 'player'; e.vx = -e.vx * 1.45; e.vy = -e.vy * 1.45; e.speed = Math.hypot(e.vx, e.vy); e.dmg = Math.max(2, dmg + 1); e.color = 'green'; e.type = 'orb'; e.hitIds = new Set(); e.homing = null; e.turn = 0;
+          hitAny = true;
+          BWC.FX.ring(e.cx, e.cy, '#9dffd0', 6, 52, 0.26, 4); BWC.FX.burst(e.cx, e.cy, 'green', 6, 120, { r: 6 });
+          BWC.Audio.sfx('deflect');
+        }
+        continue;
+      }
       if (!e.isEnemy || p.attackHitIds.has(e.id)) continue;
       if (U.aabb(box, e)) {
         if (e.applyDamage(dmg, p.facing, G)) { p.attackHitIds.add(e.id); hitAny = true; e.impact = G.levelTime + .12; BWC.FX.burst(e.cx + p.facing * 8, e.cy, idx === 2 ? 'gold' : 'green', 6, 150, { r: 7 }); }
@@ -382,8 +403,43 @@
   G.shake = function (m) { if (BWC.options.calm) return;
     G.shakeMag = G.shakeT > 0 ? Math.max(G.shakeMag, m) : m; G.shakeT = 0.25; G.camShakeT = 0.25; };
   G.hitStop = function (t) { G.hitStopT = Math.max(G.hitStopT, t); };
+  G.onPerfectDodge = function (p) {
+    if (!p || p._perf) return; p._perf = true;
+    if (p.char !== 'koto') p.mana = Math.min(p.maxMana, p.mana + 14);
+    G.slowmo(0.22, 0.35); G.flashScreen('#9dffd0', 0.16); G.punch(0.05);
+    BWC.Audio.sfx('perfect'); BWC.FX.text(p.cx, p.y - 18, 'Идеальный рывок!', '#9dffd0', true);
+    BWC.FX.ring(p.cx, p.cy, '#9dffd0', 8, 76, 0.32, 4);
+    G.save.perfects = (G.save.perfects || 0) + 1;
+  };
+  // Короткая реплика-пузырь над героем (спутники, мысли вслух).
+  G.say = function (who, text, dur) {
+    if (!G.world || !G.player) return;
+    const max = dur || Math.max(2.4, Math.min(4.8, String(text).length * 0.058));
+    G.says.push({ who, text: String(text), t: 0, max });
+    if (G.says.length > 3) G.says.shift();
+    BWC.Audio.sfx('text');
+  };
+  G.wrapSay = function (ctx, text, maxW) {
+    if (!ctx._sayW) ctx._sayW = new WeakMap();
+    let cache = ctx._sayW.get(ctx); if (!cache) { cache = new Map(); ctx._sayW.set(ctx, cache); }
+    const key = maxW + '|' + text; if (cache.has(key)) return cache.get(key);
+    const words = text.split(' '), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur); if (cache.size > 80) cache.clear(); cache.set(key, lines); return lines;
+  };
+  G.collectShard = function (pk) {
+    const key = pk.key || ('o:' + G.levelId + ':' + pk.tx + ',' + pk.ty);
+    const f = G.flags; if (!Array.isArray(f.shardKeys)) f.shardKeys = [];
+    if (f.shardKeys.includes(key)) return;
+    f.shardKeys.push(key); f.shards = (f.shards || 0) + 1;
+    BWC.Audio.sfx('emerald'); BWC.FX.ring(pk.cx, pk.cy, '#bfe6ff', 8, 120, 0.5, 5); BWC.FX.burst(pk.cx, pk.cy, 'cyan', 18, 200, { r: 8, life: 0.6 }); BWC.FX.burst(pk.cx, pk.cy, 'white', 8, 140, { r: 6 });
+    BWC.FX.text(pk.cx, pk.y - 10, 'Осколок воспоминания', '#bfe6ff', true);
+    G.flashScreen('#bfe6ff', 0.14);
+    G.saveSnapshot();
+  };
   G.onPlayerHurt = function (dmg) {
     G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.hurtFlash = 0.36; G.punch(0.05); BWC.Audio.sfx('hurt');
+    if (G.boss && G.bossRun) G.bossRun.hits++;
     if (G.train && G.train.type === 'bolts') {
       G.train.hits++;
       if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_fail()); }
@@ -400,7 +456,7 @@
   G.startBoss = function (type) {
     const def = G.levelDef; if (!def || !def.bossSpawn) return; const sp = def.bossSpawn, ar = def.bossArena;
     const b = BWC.Bosses.create(type, G, { x: sp.x, y: sp.y }); if (!b) return;
-    b.arena = ar; b.invuln = true; G.ents.push(b); G.boss = b;
+    b.arena = ar; b.invuln = true; G.ents.push(b); G.boss = b; G.bossRun = { hits: 0, type };
     G.arenaLock = { x1: ar.x1, x2: ar.x2, y1: def.isFinal ? ar.y1 : undefined, y2: def.isFinal ? ar.y2 : undefined };
     BWC.Audio.playMusic(def.music, type === 'lion' ? 2 : 1); BWC.Audio.sfx('roar'); BWC.Audio.sfx('sting');
     G.shake(15); G.hitStop(0.07); G.slowmo(0.55, 0.35);
@@ -417,7 +473,10 @@
     BWC.Audio.setIntensity(0); if (G.levelDef) BWC.Audio.playMusic(G.levelDef.music, 0);
     BWC.Audio.sfx('win'); G.shake(16); G.hitStop(0.08); G.slowmo(0.7, 0.3);
     G.flashScreen('#ffffff', 0.72); G.punch(0.18); G.cinematic(1.9);
-    G.bigText = { text: 'Победа!', sub: boss.name + ' — повержен', t: 1.9, max: 1.9, color: '#a9ffd6' };
+    const perfect = G.bossRun && G.bossRun.hits === 0;
+    if (perfect) { G.save.perfectRuns = (G.save.perfectRuns || 0) + 1; G.flashScreen('#ffd76a', 0.3); BWC.UI.toast('Бой без единой раны', 'Идеально!'); }
+    G.bigText = { text: 'Победа!', sub: boss.name + ' — повержен' + (perfect ? ' · Идеально!' : ''), t: 1.9, max: 1.9, color: '#a9ffd6' };
+    G.bossRun = null;
     if (G.levelDef && G.levelDef.onBossDefeated) G.levelDef.onBossDefeated(G, boss);
     G.saveSnapshot();
   };
@@ -431,7 +490,12 @@
   };
   G.onLionIllusion = function (spawned) {
     if (spawned) G.bigText = { text: 'Торг', t: 1.2, max: 1.2, color: '#ffd0a0' };
-    else { G.bigText = { text: 'Иллюзия рассыпается…', t: 1.5, max: 1.5, color: '#ffb0bd' }; G.objective = 'Обними её (E), а не атакуй!'; }
+    else {
+      const hits = (G.boss && G.boss.illHits) || 0;
+      if (hits >= 2) { G.bigText = { text: 'Ещё удар — и всё кончится!', sub: 'Не бей её!', t: 1.6, max: 1.6, color: '#ff8a98' }; }
+      else G.bigText = { text: 'Иллюзия рассыпается…', sub: hits ? 'Она не настоящая. Обними её!' : '', t: 1.5, max: 1.5, color: '#ffb0bd' };
+      G.objective = 'Обними её (E), а не атакуй!';
+    }
   };
   G.onLionHug = function () {
     const b = G.boss; if (b) { b.hp = 0; b.invuln = true; b.dead = true; b.phase = 4; G.boss = null; }
@@ -568,6 +632,15 @@
     }
     if (G.ents.some(e => e.dead)) G.ents = G.ents.filter(e => !e.dead);
     if (!BWC.UI.scriptActive()) { try { def.tick(G, dt); } catch (e) { console.error('level tick', e); } }
+    // Реплики-пузыри: таймеры и триггеры уровня
+    for (let i = G.says.length - 1; i >= 0; i--) { G.says[i].t += dt; if (G.says[i].t >= G.says[i].max) G.says.splice(i, 1); }
+    if (def.barks && !BWC.UI.scriptActive()) {
+      for (let i = 0; i < def.barks.length; i++) {
+        const bk = def.barks[i], key = 'bark' + G.levelId + '_' + i;
+        if (G.flags[key]) continue;
+        if (p.cx >= bk.x1 && p.cx <= bk.x2) { G.flags[key] = true; G.say(bk.who, bk.text); }
+      }
+    }
     if (def.objective && !BWC.UI.scriptActive()) { try { G.objective = def.objective(G); } catch (e) { } }
     G.updateCamera(dt);
     BWC.FX.update(dt);
@@ -640,6 +713,29 @@
     for (const e of G.ents) { if (!e.dead) { try { e.draw(ctx, G); } catch (e2) { console.error('entity draw', e.kind, e2); } } }
     BWC.Light.combat(ctx, G);
     p.draw(ctx);
+    // речевой пузырь над героем
+    if (G.says && G.says.length) {
+      const sy = G.says[G.says.length - 1];
+      const a = Math.min(1, sy.t * 8) * Math.min(1, (sy.max - sy.t) * 3);
+      const names = CFG.NAMES; const who = sy.who || 'mother';
+      const nm = names[who] !== undefined ? names[who] : who;
+      ctx.save(); ctx.globalAlpha = U.clamp(a, 0, 1);
+      ctx.font = 'italic 16px "Segoe UI", Arial, sans-serif';
+      const lines = G.wrapSay(ctx, sy.text, 280);
+      let w = 0; for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
+      if (nm) { ctx.font = 'bold 13px "Segoe UI", Arial, sans-serif'; w = Math.max(w, ctx.measureText(nm).width + 10); }
+      const bw = Math.ceil(w) + 26, bh = lines.length * 20 + (nm ? 18 : 0) + 16;
+      const bx = Math.round(U.clamp(p.cx - bw / 2, 8, G.world.pw - bw - 8)), by = Math.round(p.y - 28 - bh - Math.min(10, sy.t * 24) + Math.sin(G.time * 5) * 1.5);
+      ctx.fillStyle = 'rgba(10,7,26,.9)'; ctx.strokeStyle = 'rgba(255,214,120,.55)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(bx + 8, by); ctx.arcTo(bx + bw, by, bx + bw, by + bh, 8); ctx.arcTo(bx + bw, by + bh, bx, by + bh, 8); ctx.arcTo(bx, by + bh, bx, by, 8); ctx.arcTo(bx, by, bx + bw, by, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const tx0 = U.clamp(p.cx, bx + 14, bx + bw - 14);
+      ctx.beginPath(); ctx.moveTo(tx0 - 7, by + bh); ctx.lineTo(tx0, by + bh + 8); ctx.lineTo(tx0 + 7, by + bh); ctx.closePath(); ctx.fillStyle = 'rgba(10,7,26,.9)'; ctx.fill();
+      let ty = by + 19;
+      if (nm) { ctx.font = 'bold 13px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = 'rgba(255,214,120,.95)'; ctx.fillText(nm, bx + 13, ty); ty += 18; }
+      ctx.font = 'italic 16px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = '#f3ecff';
+      for (const l of lines) { ctx.fillText(l, bx + 13, ty); ty += 20; }
+      ctx.restore();
+    }
     BWC.FX.draw(ctx);
     ctx.restore();
     BWC.Art.drawWeather(ctx, W.theme, G.time, camX, camY, width, 720);

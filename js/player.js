@@ -17,6 +17,7 @@
       this.dashT = 0; this.dashCdT = 0; this.dashDx = 1; this.dashDy = 0; this.dashKind = 'basic'; this.dashHit = new Set(); this.dashTrailT = 0;
       this.invulnT = 0; this.coyoteT = 0; this.jumpBufT = 0; this.jumpsUsed = 0; this.wallCoyoteT = 0; this.wallLockT = 0;
       this.specialCdT = 0; this.animT = 0; this.deadT = 0; this.hidden = false; this.hurtT = 0; this.facingLockT = 0; this.landT = 0; this.wallSliding = false;
+      this._perf = false;
     }
     get alive() { return this.state !== 'dead'; }
     get cx() { return this.x + this.w / 2; } get cy() { return this.y + this.h / 2; }
@@ -87,7 +88,7 @@
           if (fly && (my !== 0 || mx !== 0)) { const m = Math.hypot(mx, my) || 1; dx = mx / m; dy = my / m; if (mx === 0 && my === 0) { dx = this.facing; dy = 0; } }
           else if (!fly && my < -0.5 && !this.onGround && mx === 0) { dx = this.facing; }
           const m = Math.hypot(dx, dy) || 1; this.dashDx = dx / m; this.dashDy = dy / m;
-          this.dashKind = kind; this.dashT = kind === 'emerald' ? c.eDashTime : c.dashTime; this.state = 'dash'; this.stateT = 0; this.dashHit.clear();
+          this.dashKind = kind; this.dashT = kind === 'emerald' ? c.eDashTime : c.dashTime; this.state = 'dash'; this.stateT = 0; this.dashHit.clear(); this._perf = false;
           this.facing = this.dashDx !== 0 ? Math.sign(this.dashDx) : this.facing;
           this.vy = 0; this.vx = 0;
           this.invulnT = Math.max(this.invulnT, this.dashT + (kind === 'emerald' ? 0.06 : 0.07));

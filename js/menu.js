@@ -59,7 +59,7 @@
         if(b.offsetTop<list.scrollTop || b.offsetTop+b.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=b.offsetTop-list.clientHeight/2;
         for (const page of list.children) page.classList.toggle('selected', page === b);
         $('chapter-no').textContent = def.chapter + (s.best[def.id] ? '　 ·　' + B.U.fmtTime(s.best[def.id]) : '');
-        $('place').textContent = def.name; $('memory').textContent = entries[i-1];
+        $('place').textContent = def.name; $('memory').textContent = entries[i-1] + (B.Story && B.Story.diaryNote ? B.Story.diaryNote(s, def) : '');
         $('goal').textContent = origin === 'pause' && i === current ? G.objective : 'Помощь в бою продлевает защиту после удара и ускоряет восстановление маны.';
       };
       b.onclick = b.onfocus = select; $('pages').append(b); if (i === current) select();

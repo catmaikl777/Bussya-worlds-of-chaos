@@ -428,7 +428,7 @@
   class LionBoss extends Boss {
     constructor(cx, cy) {
       super('lion', cx - 75, cy - 75); this.homeX = cx; this.homeY = cy; this.roarT = 0; this.atkT = 1.2; this.pattern = 0; this.cd = 1.4;
-      this.illusion = null; this.illusionRespawn = 0; this.phase3Started = false; this.aimY = cy; this.lasersLeft = 0; this.fxColor = 'red'; this.phaseNames = { 1: 'Отрицание', 2: 'Гнев', 3: 'Торг' };
+      this.illusion = null; this.illusionRespawn = 0; this.phase3Started = false; this.aimY = cy; this.lasersLeft = 0; this.illHits = 0; this.torgAsked = false; this.torgT = 0; this.fxColor = 'red'; this.phaseNames = { 1: 'Отрицание', 2: 'Гнев', 3: 'Торг' };
     }
     get pct() { return this.hp / this.maxHp; }
     update(dt, G) {
@@ -482,12 +482,22 @@
     // ---- Фаза 3: Торг ----
     startPhase3(G) {
       this.phase = 3; this.phase3Started = true; this.invuln = true; this.roarT = 0.8; this.cd = 1.4; this.lasersLeft = 0; this.illusion = null; this.illusionRespawn = 1.0;
+      this.illHits = 0; this.torgAsked = false; this.torgT = 0;
+      // Каждая попытка Торга начинается с чистого листа: выбор можно сделать заново.
+      if (G.flags) { delete G.flags.c_final; delete G.flags.badEnded; }
       BWC.Audio.sfx('roar'); G.shake(16);
     }
     spawnIllusion(G) {
       const p = G.player; this.illusion = { cx: 640 + U.rand(-160, 160), cy: 110, t: 0, alpha: 0, alive: true, size: 68, cdHit: 0 };
     }
     updatePhase3(dt, G, p) {
+      // Финальный выбор «Торг»: один раз за попытку, до появления иллюзии.
+      this.torgT += dt;
+      if (!this.torgAsked && !G.scriptBusy() && this.torgT > 0.55 && !G.flags.badEnded) {
+        this.torgAsked = true;
+        G.runScript(BWC.Story.L8_torg(), () => { if (G.flags.c_final === 'strike') G.playBadEnding(); });
+        return;
+      }
       this.cd -= dt; const A_ = this.arena;
       if (this.cd <= 0) { this.cd = 2.5; this.aimFan(G, p, 5, 0.5, 215); this.roarT = 0.35; }
       if (!this.illusion && this.illusionRespawn > 0) { this.illusionRespawn -= dt; if (this.illusionRespawn <= 0) { this.spawnIllusion(G); G.onLionIllusion(true); } }
@@ -502,7 +512,9 @@
           for (const e of G.ents) { if (e.kind === 'projectile' && e.owner === 'player' && !e.dead && Math.hypot(e.cx - il.cx, e.cy - il.cy) < 52) { hit = true; e.dead = true; break; } }
           if (p.state === 'attack' && p.attackT >= p.cfg.atkActive[0] && p.attackT <= p.cfg.atkActive[1]) { if (Math.hypot(p.cx + p.facing * 30 - il.cx, p.cy - il.cy) < 78) hit = true; }
           if (hit) {
+            this.illHits++;
             BWC.Audio.sfx('fail'); BWC.FX.burst(il.cx, il.cy, 'white', 24, 220, { r: 9 }); BWC.FX.ring(il.cx, il.cy, '#ffffff', 10, 90, 0.35, 5);
+            if (this.illHits >= 3) { G.playBadEnding(); return; }
             G.onLionIllusion(false); this.illusion = null; this.illusionRespawn = 1.5;
           }
         }

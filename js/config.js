@@ -42,8 +42,8 @@
     },
     COSTS: { flash: 30, flashCd: 0.75, flashRadius: 170, gaze: 16, gazeCd: 0.55, ray: 10, rayCd: 0.4 },
     BOSSES: {
-      beast:  { name: 'Зелёное Чудище', hp: 26, w: 58, h: 74 },
-      echo:   { name: 'Эхо Льва666', hp: 34, w: 92, h: 92 },
+      beast:  { name: 'Зелёное Чудище', hp: 36, w: 58, h: 74 },
+      echo:   { name: 'Эхо Льва666', hp: 46, w: 92, h: 92 },
       murka:  { name: 'Мурка-Тень', hp: 60, w: 40, h: 52 },
       lion:   { name: 'Лев666 — Ядро Пустоты', hp: 100, w: 150, h: 150 }
     },

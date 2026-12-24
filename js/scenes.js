@@ -334,6 +334,25 @@
         if (t > 6.2) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - 6.2) / 1); ctx.fillStyle = 'rgba(4,3,10,.75)'; ctx.fillRect(0, 0, 1280, 720); BWC.Art.drawGlow(ctx, 'blue', 640 - 260, 360 - 120, 260, 0.35 + 0.1 * Math.sin(t * 3)); txt(ctx, 'КОНЕЦ… ИЛИ НАЧАЛО?', 640, 390, 58, '#fff3c4'); ctx.restore(); }
       }
     },
+    // ---------- ПЛОХАЯ КОНЦОВКА ----------
+    bad_end(ctx, t) {
+      ctx.fillStyle = '#06030c'; ctx.fillRect(0, 0, 1280, 720);
+      const g = ctx.createRadialGradient(640, 400, 40, 640, 400, 760); g.addColorStop(0, 'rgba(120,16,40,0.55)'); g.addColorStop(0.5, 'rgba(50,8,34,0.4)'); g.addColorStop(1, 'rgba(4,2,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+      for (let i = 0; i < 80; i++) { const x = H(i, 1) * 1280, y = H(i, 2) * 720, blink = Math.sin(t * (1.2 + H(i, 3)) + i * 2); if (blink > -0.4) { ctx.globalAlpha = 0.15 + 0.35 * Math.max(0, blink); ctx.fillStyle = i % 4 ? '#8a6a9a' : '#d06a7a'; ctx.fillRect(x | 0, y | 0, 2, 2); } }
+      ctx.globalAlpha = 1;
+      // тень Льва поднимается из тьмы
+      const rise = Math.min(1, t / 2.4);
+      ctx.save(); ctx.globalAlpha = 0.85; BWC.Art.drawGlow(ctx, 'red', 640 - 300, 250 - 300, 320, 0.35 + 0.12 * Math.sin(t * 2)); spr.call(this, 'lion', 1, 640, 480 + (1 - rise) * 120, 560, 560, false, 0.95); ctx.restore();
+      // изумруды втягиваются во тьму
+      for (let i = 0; i < 7; i++) { const a = t * 0.9 + i * Math.PI * 2 / 7, r = 300 - ((t * 60 + i * 24) % 300); if (r > 46) { const ex = 640 + Math.cos(a) * r, ey = 330 + Math.sin(a) * r * 0.6; BWC.Art.drawGlow(ctx, 'green', ex - 14, ey - 14, 18, 0.8); ctx.drawImage(BWC.Art.SPR.emerald[i % 5], ex - 14, ey - 14, 28, 28); } }
+      // одна белая кошка внизу
+      ctx.save(); ctx.globalAlpha = 0.9; spr.call(this, 'mother', t * 1.8, 640, 664, 120, 120, false, 1); ctx.restore();
+      BWC.Art.drawGlow(ctx, 'white', 640 - 70, 610 - 50, 50, 0.25 + 0.1 * Math.sin(t * 3));
+      // тьма, поднимающаяся снизу
+      const k = Math.min(1, Math.max(0, (t - 2.2) / 4));
+      if (k > 0) { ctx.fillStyle = 'rgba(4,2,10,' + (k * 0.9).toFixed(3) + ')'; ctx.fillRect(0, 720 - 260 * k, 1280, 260 * k); }
+      if (t > 4.5) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - 4.5) / 1.2); ctx.fillStyle = 'rgba(4,2,10,.6)'; ctx.fillRect(0, 0, 1280, 720); txt(ctx, 'КОНЕЦ… НЕ ТОТ', 640, 380, 60, '#ff8a98'); ctx.restore(); }
+    },
     // ---------- ТЕХНО-ФОН ДЛЯ ИНТРО (для уровня 7) и прочее ----------
     void(ctx, t) { starsBG(ctx, t, '#ffd8e0'); nebula(ctx, t); }
   };

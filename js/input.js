@@ -3,7 +3,7 @@
   const BWC = window.BWC = window.BWC || {};
   const I = BWC.Input = {};
   const down = {}, pressed = {};
-  const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'special', 'vision', 'swap', 'interact', 'pause', 'mute', 'confirm', 'back'];
+  const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'special', 'vision', 'swap', 'interact', 'pause', 'mute', 'confirm', 'back', 'choice1', 'choice2', 'choice3'];
   ACTIONS.forEach(a => { down[a] = false; pressed[a] = false; });
   I.joy = { x: 0, y: 0, active: false };
   I.touchOpt = 'auto';
@@ -11,7 +11,8 @@
   const KEYMAP = {
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
     Space: 'jump', KeyZ: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyC: 'dash', KeyL: 'special',
-    KeyV: 'vision', KeyQ: 'vision', Tab: 'swap', KeyE: 'interact', Escape: 'pause', KeyM: 'mute', Enter: 'confirm', NumpadEnter: 'confirm'
+    KeyV: 'vision', KeyQ: 'vision', Tab: 'swap', KeyE: 'interact', Escape: 'pause', KeyM: 'mute', Enter: 'confirm', NumpadEnter: 'confirm',
+    Digit1: 'choice1', Numpad1: 'choice1', Digit2: 'choice2', Numpad2: 'choice2', Digit3: 'choice3', Numpad3: 'choice3'
   };
   const PREVENT = { Space: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Tab: 1, Enter: 1, KeyE: 1 };
 

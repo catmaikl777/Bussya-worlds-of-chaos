@@ -5,7 +5,7 @@
   const U = BWC.U;
   let G = null;
   const el = {};
-  const IDS = ['title', 'title-menu', 'btn-continue', 'story', 'story-panel', 'story-chapter', 'story-title', 'story-text', 'story-hint', 'story-skip', 'dialog', 'dialog-portrait', 'dialog-name', 'dialog-text', 'dialog-hint', 'pause', 'pause-stats', 'btn-resume', 'btn-pause-controls', 'btn-pause-menu', 'gameover', 'gameover-sub', 'btn-respawn', 'btn-gameover-menu', 'controls', 'btn-controls-back', 'opt-touch', 'opt-sound', 'exit', 'btn-exit-back', 'banner', 'banner-chapter', 'banner-title', 'toast', 'fade'];
+  const IDS = ['title', 'title-menu', 'btn-continue', 'story', 'story-panel', 'story-chapter', 'story-title', 'story-text', 'story-hint', 'story-skip', 'dialog', 'dialog-portrait', 'dialog-name', 'dialog-text', 'dialog-choices', 'dialog-hint', 'pause', 'pause-stats', 'btn-resume', 'btn-pause-controls', 'btn-pause-menu', 'gameover', 'gameover-sub', 'btn-respawn', 'btn-gameover-menu', 'controls', 'btn-controls-back', 'opt-touch', 'opt-sound', 'exit', 'btn-exit-back', 'banner', 'banner-chapter', 'banner-title', 'toast', 'fade'];
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let bannerTimer = 0, toastTimer = 0;
 
@@ -50,7 +50,7 @@
   // ============ ЭКРАНЫ ============
   UI.hideScreens = function () { document.querySelectorAll('.screen').forEach(k => k.classList.add('hidden')); };
   UI.hideStoryUI = function () { el.story.classList.add('hidden'); el.story.classList.remove('slide-mode', 'cut-mode', 'credits-mode'); };
-  UI.closeDialogUI = function () { el.dialog.classList.add('hidden'); el.dialog.classList.remove('side-right'); UI.dlg.active = false; };
+  UI.closeDialogUI = function () { el.dialog.classList.add('hidden'); el.dialog.classList.remove('side-right'); if (el['dialog-choices']) { el['dialog-choices'].classList.add('hidden'); el['dialog-choices'].innerHTML = ''; } UI.dlg.active = false; };
   UI.hideAllOverlays = function () { UI.hideScreens(); UI.hideStoryUI(); UI.closeDialogUI(); if (UI.script) { UI.script = null; UI.cur = null; } el.banner.classList.add('hidden'); };
   UI.showTitle = function () {
     UI.hideAllOverlays(); el['title-menu'].style.display = '';
@@ -126,8 +126,9 @@
   UI.enterStep = function (st) {
     if (st.t === 'slide' || st.t === 'cut') UI.showStoryStep(st);
     else if (st.t === 'dialog') UI.openDialog(st.lines);
+    else if (st.t === 'choice') UI.openChoice(st);
     else if (st.t === 'banner') UI.showBanner(st.chapter, st.title);
-    else if (st.t === 'credits') UI.openCredits();
+    else if (st.t === 'credits') UI.openCredits(st.lines);
     else if (st.t === 'wait') { }
   };
   UI.updateScript = function (dt) {
@@ -139,6 +140,8 @@
       if (adv) { BWC.Audio.sfx('select'); UI.nextStep(); }
     } else if (st.t === 'dialog') {
       UI.updateDialog(dt, adv);
+    } else if (st.t === 'choice') {
+      for (let i = 0; i < st.options.length && i < 3; i++) { if (BWC.Input.pressed('choice' + (i + 1))) { UI.chooseOption(i); return; } }
     } else if (st.t === 'banner') {
       if (UI.phaseT > 1.45 || (adv && UI.phaseT > 0.3)) { el.banner.classList.add('hidden'); UI.nextStep(); }
     } else if (st.t === 'wait') {
@@ -176,8 +179,9 @@
     const pn = el['story-panel']; pn.style.animation = 'none'; void pn.offsetWidth; pn.style.animation = '';
     UI.sceneKey = ''; UI.sceneT = 0;
   };
-  UI.openCredits = function () {
-    const lines = BWC.Story.credits, per = 10; UI.creditsPages = [];
+  UI.openCredits = function (lines) {
+    lines = (lines && lines.length) ? lines : BWC.Story.credits;
+    const per = 10; UI.creditsPages = [];
     for (let i = 0; i < lines.length; i += per) UI.creditsPages.push(lines.slice(i, i + per));
     UI.creditsIdx = 0; UI.renderCreditsPage();
   };
@@ -197,8 +201,45 @@
   };
 
   UI.openDialog = function (lines) {
+    el['dialog-choices'].classList.add('hidden'); el['dialog-choices'].innerHTML = '';
     dlg.active = true; dlg.lines = (lines || []).map(l => Array.isArray(l) ? l : ['narr', l]); dlg.idx = 0; dlg.chars = 0; dlg.soundT = 0;
     el.dialog.classList.remove('hidden'); el.dialog.style.animation = 'none'; void el.dialog.offsetWidth; el.dialog.style.animation = ''; UI.showDialogLine();
+  };
+  // ===== ВЫБОР ОТВЕТА (сюжетные развилки) =====
+  UI.openChoice = function (st) {
+    dlg.active = false; dlg.lines = []; dlg.idx = 0;
+    el.dialog.classList.remove('hidden', 'side-right'); el.dialog.style.animation = 'none'; void el.dialog.offsetWidth; el.dialog.style.animation = '';
+    const who = st.speaker || 'narr', names = BWC.CFG.NAMES; const name = names[who] !== undefined ? names[who] : who;
+    const nameEl = el['dialog-name']; nameEl.textContent = name; nameEl.style.display = name ? 'inline-block' : 'none';
+    const pc = el['dialog-portrait'].getContext('2d'); pc.imageSmoothingEnabled = false; pc.fillStyle = '#0d0920'; pc.fillRect(0, 0, 128, 128);
+    let key = who; if (who === 'voice' || who === 'shard' || who === 'narr') key = 'narr';
+    const pt = BWC.Art.portraits[key] || BWC.Art.portraits.narr; if (pt) pc.drawImage(pt, 0, 0, 128, 128);
+    el['dialog-text'].textContent = st.prompt || '';
+    el['dialog-hint'].textContent = 'Выберите ответ: 1–' + Math.min(3, st.options.length) + ' или клик';
+    const box = el['dialog-choices']; box.innerHTML = ''; st._done = false;
+    st.options.forEach((o, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn' + (o.dark ? ' dark' : '');
+      b.innerHTML = '<span class="key">' + (i + 1) + '</span>' + esc(o.text);
+      b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
+      b.addEventListener('click', e => { e.stopPropagation(); UI.chooseOption(i); });
+      box.appendChild(b);
+    });
+    box.classList.remove('hidden');
+  };
+  UI.chooseOption = function (i) {
+    const st = UI.cur; if (!st || st.t !== 'choice' || st._done) return;
+    const o = st.options[i]; if (!o) return;
+    st._done = true; UI.clickAdv = false;
+    BWC.Audio.sfx(o.dark ? 'seal' : 'select');
+    if (G) {
+      if (o.key) G.flags[o.key] = o.val;
+      if (o.dark) { G.flags.darkCount = (G.flags.darkCount || 0) + 1; if (G.flashScreen) G.flashScreen('#4a0a1e', 0.22); }
+      if (o.key) { const log = Array.isArray(G.flags.choices) ? G.flags.choices : (G.flags.choices = []); log.push(o.key + ':' + o.val); if (G.saveSnapshot) G.saveSnapshot(); }
+      if (typeof o.run === 'function') { try { o.run(G); } catch (e) { console.error('choice run', e); } }
+    }
+    el['dialog-choices'].classList.add('hidden'); el['dialog-choices'].innerHTML = '';
+    if (o.lines && o.lines.length) { UI.cur = { t: 'dialog' }; UI.openDialog(o.lines); UI.phaseT = 0; }
+    else UI.nextStep();
   };
   UI.showDialogLine = function () {
     const l = dlg.lines[dlg.idx] || ['narr', '']; const who = l[0] || 'narr', text = l[1] || '', side = l[2];

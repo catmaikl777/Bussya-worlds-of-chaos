@@ -10,7 +10,8 @@
       v: 1, progressRevision: 2, started: false, level: BWC.Levels[0].id, flags: {},
       cp: { x: 0, y: 0, idx: 0 },
       abilities: { vision: false, doubleJump: false, flash: false, emeraldDash: false, gaze: false, swap: false, flight: false },
-      emeralds: 0, deaths: 0, completed: false, transformed: false, best: {}, playTime: 0, unlockedChapters: []
+      emeralds: 0, deaths: 0, completed: false, transformed: false, best: {}, playTime: 0, unlockedChapters: [],
+      goodEnd: false, badEnd: false, perfects: 0, perfectRuns: 0
     };
   };
 
@@ -58,6 +59,9 @@
     out.progressRevision = 2;
     out.emeralds = Math.min(7, f.taken.filter(k => k.startsWith('E:')).length);
     out.completed = !!out.completed; out.transformed = !!out.transformed; out.started = !!out.started;
+    out.goodEnd = !!out.goodEnd; out.badEnd = !!out.badEnd;
+    out.perfects = Math.max(0, parseInt(out.perfects, 10) || 0);
+    out.perfectRuns = Math.max(0, parseInt(out.perfectRuns, 10) || 0);
     return out;
   };
 

@@ -229,6 +229,8 @@
     phase() { sfxTone(140, 0.5, { type: 'sawtooth', to: 520, gain: 0.13, lp: 1600 }); sfxNoise(0.55, { f: 300, fTo: 3600, ft: 'bandpass', gain: 0.16, q: 1.4 }); sfxTone(60, 0.6, { type: 'sine', to: 34, gain: 0.3, wait: 0.42 }); },
     thunder() { sfxNoise(1.6, { f: 460, fTo: 70, gain: 0.2, at: 0.02 }); sfxNoise(0.25, { f: 1800, fTo: 500, ft: 'bandpass', gain: 0.12 }); sfxTone(52, 1.2, { type: 'sine', to: 30, gain: 0.18, wait: 0.05 }); },
     heartbeat() { sfxTone(58, 0.11, { type: 'sine', to: 40, gain: 0.22 }); sfxTone(52, 0.12, { type: 'sine', to: 36, gain: 0.16, wait: 0.16 }); },
+    perfect() { sfxTone(880, 0.16, { type: 'triangle', to: 1320, gain: 0.12 }); sfxTone(1320, 0.22, { type: 'sine', to: 1760, gain: 0.08, wait: 0.05 }); sfxNoise(0.25, { f: 4000, fTo: 9000, ft: 'highpass', gain: 0.06 }); },
+    deflect() { sfxTone(620, 0.1, { type: 'square', to: 980, gain: 0.08 }); sfxNoise(0.14, { f: 1200, fTo: 3400, ft: 'bandpass', gain: 0.09 }); },
     win() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { sfxTone(f, 0.3, { type: 'triangle', gain: 0.12, wait: i * 0.09 }); sfxTone(f / 2, 0.34, { type: 'sine', gain: 0.1, wait: i * 0.09 }); }); sfxNoise(0.8, { f: 5000, ft: 'highpass', gain: 0.06, wait: 0.35 }); }
   };
   A.sfx = function (name) { if (!ctx || muted) return; const f = SFX[name]; if (f) { try { f(); } catch (e) { } } };

@@ -110,6 +110,15 @@ button { font-family: inherit; }
 #dialog-hint { position: absolute; right: 20px; bottom: 12px; font-family: Consolas, "Courier New", monospace; font-size: 13px; letter-spacing: 1px; color: #9d92c2; animation: blinkSoft 1.5s ease-in-out infinite; }
 #dialog.side-right { flex-direction: row-reverse; }
 #dialog.side-right #dialog-text { padding-right: 0; padding-left: 0; }
+/* ---------- ВЫБОР ОТВЕТА ---------- */
+#dialog-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-right: 10px; }
+#dialog-choices.hidden { display: none; }
+.choice-btn { text-align: left; font: inherit; font-size: 19px; line-height: 1.35; color: #f2ecff; background: rgba(255,214,120,.08); border: 1px solid rgba(255,214,120,.45); border-radius: 8px; padding: 9px 14px; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.choice-btn:hover, .choice-btn:focus { background: rgba(255,214,120,.2); border-color: #ffd76a; outline: none; transform: translateX(3px); }
+.choice-btn .key { display: inline-block; width: 26px; font-family: Consolas, "Courier New", monospace; font-weight: 700; color: #ffd76a; }
+.choice-btn.dark { border-color: rgba(255,107,107,.55); background: rgba(255,70,90,.08); }
+.choice-btn.dark:hover, .choice-btn.dark:focus { background: rgba(255,70,90,.2); border-color: #ff6b6b; }
+.choice-btn.dark .key { color: #ff8a8a; }
 #dialog { animation: dlgIn .26s cubic-bezier(.2,.9,.25,1); }
 @keyframes dlgIn { 0% { opacity: 0; transform: translate(-50%, 26px) scale(.98); } 100% { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 
@@ -164,7 +173,7 @@ body.touch-on #touch { display: block; }
 #pages button:disabled{color:#788098;cursor:default}#pages .selected{background:#183854;color:#acffdd;border-color:#73dbd1}
 #pages button:focus-visible,.btn:focus-visible,.toggle input:focus-visible{outline:3px solid #ffeaba;outline-offset:1px}
 .book article{flex:1;padding:28px 32px;border-left:1px solid #6c82a6;background:#25335542}#chapter-no{color:#96e5cd;font-size:18px;letter-spacing:3px}
-#place{font:italic bold 32px Georgia;color:#ffe4a1;margin:12px 0 20px}#memory{font:23px/1.45 Georgia;color:#f2edff}#goal{font-size:18px;line-height:1.45;border-top:1px solid #485174;margin-top:24px;padding-top:16px;color:#afcfeb}
+#place{font:italic bold 32px Georgia;color:#ffe4a1;margin:12px 0 20px}#memory{font:23px/1.45 Georgia;color:#f2edff;white-space:pre-line}#goal{font-size:18px;line-height:1.45;border-top:1px solid #485174;margin-top:24px;padding-top:16px;color:#afcfeb}
 #storage-warning{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);z-index:80;padding:6px;background:#4c1835;color:white;white-space:nowrap}
 .calm .logo{animation:none}.calm .btn{transition:none}
 #touch-btns [data-t=dash]{right:10px;bottom:104px}#touch-btns [data-t=special]{right:86px;bottom:126px}#touch-btns [data-t=interact]{right:180px;bottom:120px}

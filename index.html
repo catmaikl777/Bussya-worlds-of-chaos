@@ -117,6 +117,15 @@ button { font-family: inherit; }
 #dialog-hint { position: absolute; right: 20px; bottom: 12px; font-family: Consolas, "Courier New", monospace; font-size: 13px; letter-spacing: 1px; color: #9d92c2; animation: blinkSoft 1.5s ease-in-out infinite; }
 #dialog.side-right { flex-direction: row-reverse; }
 #dialog.side-right #dialog-text { padding-right: 0; padding-left: 0; }
+/* ---------- ВЫБОР ОТВЕТА ---------- */
+#dialog-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-right: 10px; }
+#dialog-choices.hidden { display: none; }
+.choice-btn { text-align: left; font: inherit; font-size: 19px; line-height: 1.35; color: #f2ecff; background: rgba(255,214,120,.08); border: 1px solid rgba(255,214,120,.45); border-radius: 8px; padding: 9px 14px; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.choice-btn:hover, .choice-btn:focus { background: rgba(255,214,120,.2); border-color: #ffd76a; outline: none; transform: translateX(3px); }
+.choice-btn .key { display: inline-block; width: 26px; font-family: Consolas, "Courier New", monospace; font-weight: 700; color: #ffd76a; }
+.choice-btn.dark { border-color: rgba(255,107,107,.55); background: rgba(255,70,90,.08); }
+.choice-btn.dark:hover, .choice-btn.dark:focus { background: rgba(255,70,90,.2); border-color: #ff6b6b; }
+.choice-btn.dark .key { color: #ff8a8a; }
 #dialog { animation: dlgIn .26s cubic-bezier(.2,.9,.25,1); }
 @keyframes dlgIn { 0% { opacity: 0; transform: translate(-50%, 26px) scale(.98); } 100% { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 
@@ -171,7 +180,7 @@ body.touch-on #touch { display: block; }
 #pages button:disabled{color:#788098;cursor:default}#pages .selected{background:#183854;color:#acffdd;border-color:#73dbd1}
 #pages button:focus-visible,.btn:focus-visible,.toggle input:focus-visible{outline:3px solid #ffeaba;outline-offset:1px}
 .book article{flex:1;padding:28px 32px;border-left:1px solid #6c82a6;background:#25335542}#chapter-no{color:#96e5cd;font-size:18px;letter-spacing:3px}
-#place{font:italic bold 32px Georgia;color:#ffe4a1;margin:12px 0 20px}#memory{font:23px/1.45 Georgia;color:#f2edff}#goal{font-size:18px;line-height:1.45;border-top:1px solid #485174;margin-top:24px;padding-top:16px;color:#afcfeb}
+#place{font:italic bold 32px Georgia;color:#ffe4a1;margin:12px 0 20px}#memory{font:23px/1.45 Georgia;color:#f2edff;white-space:pre-line}#goal{font-size:18px;line-height:1.45;border-top:1px solid #485174;margin-top:24px;padding-top:16px;color:#afcfeb}
 #storage-warning{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);z-index:80;padding:6px;background:#4c1835;color:white;white-space:nowrap}
 .calm .logo{animation:none}.calm .btn{transition:none}
 #touch-btns [data-t=dash]{right:10px;bottom:104px}#touch-btns [data-t=special]{right:86px;bottom:126px}#touch-btns [data-t=interact]{right:180px;bottom:120px}
@@ -253,6 +262,7 @@ body.touch-on #touch { display: block; }
         <div id="dialog-body">
           <div id="dialog-name"></div>
           <div id="dialog-text"></div>
+          <div id="dialog-choices" class="hidden"></div>
         </div>
         <div id="dialog-hint">Пробел / J — далее</div>
       </div>
@@ -407,8 +417,8 @@ body.touch-on #touch { display: block; }
     },
     COSTS: { flash: 30, flashCd: 0.75, flashRadius: 170, gaze: 16, gazeCd: 0.55, ray: 10, rayCd: 0.4 },
     BOSSES: {
-      beast:  { name: 'Зелёное Чудище', hp: 26, w: 58, h: 74 },
-      echo:   { name: 'Эхо Льва666', hp: 34, w: 92, h: 92 },
+      beast:  { name: 'Зелёное Чудище', hp: 36, w: 58, h: 74 },
+      echo:   { name: 'Эхо Льва666', hp: 46, w: 92, h: 92 },
       murka:  { name: 'Мурка-Тень', hp: 60, w: 40, h: 52 },
       lion:   { name: 'Лев666 — Ядро Пустоты', hp: 100, w: 150, h: 150 }
     },
@@ -1939,6 +1949,25 @@ body.touch-on #touch { display: block; }
         if (t > 6.2) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - 6.2) / 1); ctx.fillStyle = 'rgba(4,3,10,.75)'; ctx.fillRect(0, 0, 1280, 720); BWC.Art.drawGlow(ctx, 'blue', 640 - 260, 360 - 120, 260, 0.35 + 0.1 * Math.sin(t * 3)); txt(ctx, 'КОНЕЦ… ИЛИ НАЧАЛО?', 640, 390, 58, '#fff3c4'); ctx.restore(); }
       }
     },
+    // ---------- ПЛОХАЯ КОНЦОВКА ----------
+    bad_end(ctx, t) {
+      ctx.fillStyle = '#06030c'; ctx.fillRect(0, 0, 1280, 720);
+      const g = ctx.createRadialGradient(640, 400, 40, 640, 400, 760); g.addColorStop(0, 'rgba(120,16,40,0.55)'); g.addColorStop(0.5, 'rgba(50,8,34,0.4)'); g.addColorStop(1, 'rgba(4,2,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+      for (let i = 0; i < 80; i++) { const x = H(i, 1) * 1280, y = H(i, 2) * 720, blink = Math.sin(t * (1.2 + H(i, 3)) + i * 2); if (blink > -0.4) { ctx.globalAlpha = 0.15 + 0.35 * Math.max(0, blink); ctx.fillStyle = i % 4 ? '#8a6a9a' : '#d06a7a'; ctx.fillRect(x | 0, y | 0, 2, 2); } }
+      ctx.globalAlpha = 1;
+      // тень Льва поднимается из тьмы
+      const rise = Math.min(1, t / 2.4);
+      ctx.save(); ctx.globalAlpha = 0.85; BWC.Art.drawGlow(ctx, 'red', 640 - 300, 250 - 300, 320, 0.35 + 0.12 * Math.sin(t * 2)); spr.call(this, 'lion', 1, 640, 480 + (1 - rise) * 120, 560, 560, false, 0.95); ctx.restore();
+      // изумруды втягиваются во тьму
+      for (let i = 0; i < 7; i++) { const a = t * 0.9 + i * Math.PI * 2 / 7, r = 300 - ((t * 60 + i * 24) % 300); if (r > 46) { const ex = 640 + Math.cos(a) * r, ey = 330 + Math.sin(a) * r * 0.6; BWC.Art.drawGlow(ctx, 'green', ex - 14, ey - 14, 18, 0.8); ctx.drawImage(BWC.Art.SPR.emerald[i % 5], ex - 14, ey - 14, 28, 28); } }
+      // одна белая кошка внизу
+      ctx.save(); ctx.globalAlpha = 0.9; spr.call(this, 'mother', t * 1.8, 640, 664, 120, 120, false, 1); ctx.restore();
+      BWC.Art.drawGlow(ctx, 'white', 640 - 70, 610 - 50, 50, 0.25 + 0.1 * Math.sin(t * 3));
+      // тьма, поднимающаяся снизу
+      const k = Math.min(1, Math.max(0, (t - 2.2) / 4));
+      if (k > 0) { ctx.fillStyle = 'rgba(4,2,10,' + (k * 0.9).toFixed(3) + ')'; ctx.fillRect(0, 720 - 260 * k, 1280, 260 * k); }
+      if (t > 4.5) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - 4.5) / 1.2); ctx.fillStyle = 'rgba(4,2,10,.6)'; ctx.fillRect(0, 0, 1280, 720); txt(ctx, 'КОНЕЦ… НЕ ТОТ', 640, 380, 60, '#ff8a98'); ctx.restore(); }
+    },
     // ---------- ТЕХНО-ФОН ДЛЯ ИНТРО (для уровня 7) и прочее ----------
     void(ctx, t) { starsBG(ctx, t, '#ffd8e0'); nebula(ctx, t); }
   };
@@ -2316,6 +2345,8 @@ body.touch-on #touch { display: block; }
     phase() { sfxTone(140, 0.5, { type: 'sawtooth', to: 520, gain: 0.13, lp: 1600 }); sfxNoise(0.55, { f: 300, fTo: 3600, ft: 'bandpass', gain: 0.16, q: 1.4 }); sfxTone(60, 0.6, { type: 'sine', to: 34, gain: 0.3, wait: 0.42 }); },
     thunder() { sfxNoise(1.6, { f: 460, fTo: 70, gain: 0.2, at: 0.02 }); sfxNoise(0.25, { f: 1800, fTo: 500, ft: 'bandpass', gain: 0.12 }); sfxTone(52, 1.2, { type: 'sine', to: 30, gain: 0.18, wait: 0.05 }); },
     heartbeat() { sfxTone(58, 0.11, { type: 'sine', to: 40, gain: 0.22 }); sfxTone(52, 0.12, { type: 'sine', to: 36, gain: 0.16, wait: 0.16 }); },
+    perfect() { sfxTone(880, 0.16, { type: 'triangle', to: 1320, gain: 0.12 }); sfxTone(1320, 0.22, { type: 'sine', to: 1760, gain: 0.08, wait: 0.05 }); sfxNoise(0.25, { f: 4000, fTo: 9000, ft: 'highpass', gain: 0.06 }); },
+    deflect() { sfxTone(620, 0.1, { type: 'square', to: 980, gain: 0.08 }); sfxNoise(0.14, { f: 1200, fTo: 3400, ft: 'bandpass', gain: 0.09 }); },
     win() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { sfxTone(f, 0.3, { type: 'triangle', gain: 0.12, wait: i * 0.09 }); sfxTone(f / 2, 0.34, { type: 'sine', gain: 0.1, wait: i * 0.09 }); }); sfxNoise(0.8, { f: 5000, ft: 'highpass', gain: 0.06, wait: 0.35 }); }
   };
   A.sfx = function (name) { if (!ctx || muted) return; const f = SFX[name]; if (f) { try { f(); } catch (e) { } } };
@@ -2328,7 +2359,7 @@ body.touch-on #touch { display: block; }
   const BWC = window.BWC = window.BWC || {};
   const I = BWC.Input = {};
   const down = {}, pressed = {};
-  const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'special', 'vision', 'swap', 'interact', 'pause', 'mute', 'confirm', 'back'];
+  const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'special', 'vision', 'swap', 'interact', 'pause', 'mute', 'confirm', 'back', 'choice1', 'choice2', 'choice3'];
   ACTIONS.forEach(a => { down[a] = false; pressed[a] = false; });
   I.joy = { x: 0, y: 0, active: false };
   I.touchOpt = 'auto';
@@ -2336,7 +2367,8 @@ body.touch-on #touch { display: block; }
   const KEYMAP = {
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
     Space: 'jump', KeyZ: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyC: 'dash', KeyL: 'special',
-    KeyV: 'vision', KeyQ: 'vision', Tab: 'swap', KeyE: 'interact', Escape: 'pause', KeyM: 'mute', Enter: 'confirm', NumpadEnter: 'confirm'
+    KeyV: 'vision', KeyQ: 'vision', Tab: 'swap', KeyE: 'interact', Escape: 'pause', KeyM: 'mute', Enter: 'confirm', NumpadEnter: 'confirm',
+    Digit1: 'choice1', Numpad1: 'choice1', Digit2: 'choice2', Numpad2: 'choice2', Digit3: 'choice3', Numpad3: 'choice3'
   };
   const PREVENT = { Space: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Tab: 1, Enter: 1, KeyE: 1 };
 
@@ -2466,7 +2498,8 @@ body.touch-on #touch { display: block; }
       v: 1, progressRevision: 2, started: false, level: BWC.Levels[0].id, flags: {},
       cp: { x: 0, y: 0, idx: 0 },
       abilities: { vision: false, doubleJump: false, flash: false, emeraldDash: false, gaze: false, swap: false, flight: false },
-      emeralds: 0, deaths: 0, completed: false, transformed: false, best: {}, playTime: 0, unlockedChapters: []
+      emeralds: 0, deaths: 0, completed: false, transformed: false, best: {}, playTime: 0, unlockedChapters: [],
+      goodEnd: false, badEnd: false, perfects: 0, perfectRuns: 0
     };
   };
 
@@ -2514,6 +2547,9 @@ body.touch-on #touch { display: block; }
     out.progressRevision = 2;
     out.emeralds = Math.min(7, f.taken.filter(k => k.startsWith('E:')).length);
     out.completed = !!out.completed; out.transformed = !!out.transformed; out.started = !!out.started;
+    out.goodEnd = !!out.goodEnd; out.badEnd = !!out.badEnd;
+    out.perfects = Math.max(0, parseInt(out.perfects, 10) || 0);
+    out.perfectRuns = Math.max(0, parseInt(out.perfectRuns, 10) || 0);
     return out;
   };
 
@@ -2905,23 +2941,25 @@ body.touch-on #touch { display: block; }
   // ================= ПРЕДМЕТЫ =================
   class Pickup extends Ent {
     constructor(type, x, y) {
-      const sz = type === 'emerald' ? 26 : 20; super('pickup', x, y, sz, sz); this.type = type; this.by = y; this.taken = false;
+      const sz = type === 'emerald' ? 26 : (type === 'shard' ? 18 : 20); super('pickup', x, y, sz, sz); this.type = type; this.by = y; this.taken = false;
     }
     update(dt, G) {
       this.t += dt; this.y = this.by + Math.sin(this.t * 2.6) * 4;
       const p = G.player; if (!p.alive || this.taken) return;
-      const mrg = this.type === 'emerald' ? 12 : 4;
+      const mrg = this.type === 'emerald' ? 12 : (this.type === 'shard' ? 10 : 4);
       if (!U.aabb({ x: this.x - mrg, y: this.y - mrg, w: this.w + mrg * 2, h: this.h + mrg * 2 }, p)) return;
       if (this.type === 'heart') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 2); BWC.Audio.sfx('pickup'); FX.text(this.cx, this.y - 6, '+2 HP', '#ff8fa8'); this.taken = true; this.dead = true; FX.burst(this.cx, this.cy, 'red', 10, 130); if (G.flags && this.tx !== undefined) { (G.flags.taken = G.flags.taken || []).push('h:' + G.levelId + ':' + this.tx + ',' + this.ty); } }
       else if (this.type === 'mana') {
         if (p.mana >= p.maxMana) return; p.mana = Math.min(p.maxMana, p.mana + 45); BWC.Audio.sfx('mana'); FX.text(this.cx, this.y - 6, '+45 маны', '#8fdcff'); this.taken = true; this.dead = true; FX.burst(this.cx, this.cy, 'blue', 10, 130); if (G.flags && this.tx !== undefined) { (G.flags.taken = G.flags.taken || []).push('m:' + G.levelId + ':' + this.tx + ',' + this.ty); }
       } else if (this.type === 'emerald') { this.taken = true; this.dead = true; G.collectEmerald(this); }
+      else if (this.type === 'shard') { this.taken = true; this.dead = true; G.collectShard(this); }
     }
     draw(ctx, G) {
       const A = BWC.Art, bob = Math.sin(this.t * 2.6);
       if (this.type === 'emerald') {
         A.drawGlow(ctx, 'green', this.cx, this.cy, 46 + bob * 4, 0.55); ctx.drawImage(A.SPR.emerald[Math.floor(this.t * 7) % 5], this.cx - 16, this.y - 3 + bob * 2);
       } else if (this.type === 'heart') { A.drawGlow(ctx, 'red', this.cx, this.cy, 26, 0.35); ctx.drawImage(A.SPR.heart[Math.floor(this.t * 3) % 2], this.cx - 12, this.y - 2); }
+      else if (this.type === 'shard') { A.drawGlow(ctx, 'cyan', this.cx - 22, this.cy - 22, 24, 0.4 + 0.2 * Math.sin(this.t * 4)); ctx.save(); ctx.globalAlpha = 0.8 + 0.2 * Math.sin(this.t * 5); ctx.drawImage(A.SPR.star, this.cx - 11, this.cy - 11, 22, 22); ctx.restore(); }
       else { A.drawGlow(ctx, 'blue', this.cx, this.cy, 26, 0.35); ctx.drawImage(A.SPR.mana[Math.floor(this.t * 6) % 4], this.cx - 12, this.y - 2); }
     }
   }
@@ -2968,7 +3006,11 @@ body.touch-on #touch { display: block; }
       if (!this.ignoreWalls && W.rectSolid(this.cx - 2, this.cy - 2, 4, 4, false)) { this.expire(G); return; }
       if (this.owner === 'enemy') {
         const p = G.player;
-        if (p.alive && U.circRect(this.cx, this.cy, this.r * 0.8, p)) { if (p.hurt(this.dmg, this.cx)) { this.expire(G); return; } }
+        if (p.alive && U.circRect(this.cx, this.cy, this.r * 0.8, p)) {
+          // Рывок сквозь снаряд в последний миг — идеальное уклонение.
+          if (p.state === 'dash' && G.onPerfectDodge) { G.onPerfectDodge(p); this.expire(G); return; }
+          if (p.hurt(this.dmg, this.cx)) { this.expire(G); return; }
+        }
       } else {
         for (const e of G.ents) {
           if (e.dead || !e.isEnemy || e.invuln || this.hitIds.has(e.id)) continue;
@@ -3014,7 +3056,7 @@ body.touch-on #touch { display: block; }
         FX.ring(this.cx, this.cy, this.color === 'gold' ? '#ffd76a' : '#ff5a7a', 10, Math.max(this.w, this.h) * 0.7, 0.35, 5);
         FX.burst(this.cx, this.cy, 'orange', 16, 240, { r: 8 }); FX.burst(this.cx, this.cy, 'red', 10, 160, { r: 8 });
         const p = G.player;
-        if (p.alive && U.aabb(this, p)) p.hurt(this.dmg, this.cx);
+        if (p.alive && U.aabb(this, p)) { if (p.state === 'dash' && G.onPerfectDodge) G.onPerfectDodge(p); else p.hurt(this.dmg, this.cx); }
         if (this.onStrike) this.onStrike(this, G);
       }
       if (this.t >= this.delay + this.dur) this.dead = true;
@@ -3071,6 +3113,7 @@ body.touch-on #touch { display: block; }
       for (const s of S.h) if (taken.indexOf('h:' + G.levelId + ':' + s.tx + ',' + s.ty) < 0) { const pk = new Pickup('heart', s.x + 6, s.y + 6); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
       for (const s of S.m) if (taken.indexOf('m:' + G.levelId + ':' + s.tx + ',' + s.ty) < 0) { const pk = new Pickup('mana', s.x + 6, s.y + 6); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
       for (const s of S.E) if (taken.indexOf('E:' + s.tx + ',' + s.ty) < 0) { const pk = new Pickup('emerald', s.x + 3, s.y + 3); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
+      for (const s of S.o || []) if (!Array.isArray(flags.shardKeys) || !flags.shardKeys.includes('o:' + G.levelId + ':' + s.tx + ',' + s.ty)) { const pk = new Pickup('shard', s.x + 7, s.y + 7); pk.tx = s.tx; pk.ty = s.ty; G.ents.push(pk); }
       // восстановление нажатых плит
       if (flags.plates) for (const key of flags.plates) { const p = key.split(','); const pl = W.plates.find(q => q.tx === +p[0] && q.ty === +p[1]); if (pl && !pl.pressed) { pl.pressed = true; W.platesPressed++; } }
     }
@@ -3098,6 +3141,7 @@ body.touch-on #touch { display: block; }
       this.dashT = 0; this.dashCdT = 0; this.dashDx = 1; this.dashDy = 0; this.dashKind = 'basic'; this.dashHit = new Set(); this.dashTrailT = 0;
       this.invulnT = 0; this.coyoteT = 0; this.jumpBufT = 0; this.jumpsUsed = 0; this.wallCoyoteT = 0; this.wallLockT = 0;
       this.specialCdT = 0; this.animT = 0; this.deadT = 0; this.hidden = false; this.hurtT = 0; this.facingLockT = 0; this.landT = 0; this.wallSliding = false;
+      this._perf = false;
     }
     get alive() { return this.state !== 'dead'; }
     get cx() { return this.x + this.w / 2; } get cy() { return this.y + this.h / 2; }
@@ -3168,7 +3212,7 @@ body.touch-on #touch { display: block; }
           if (fly && (my !== 0 || mx !== 0)) { const m = Math.hypot(mx, my) || 1; dx = mx / m; dy = my / m; if (mx === 0 && my === 0) { dx = this.facing; dy = 0; } }
           else if (!fly && my < -0.5 && !this.onGround && mx === 0) { dx = this.facing; }
           const m = Math.hypot(dx, dy) || 1; this.dashDx = dx / m; this.dashDy = dy / m;
-          this.dashKind = kind; this.dashT = kind === 'emerald' ? c.eDashTime : c.dashTime; this.state = 'dash'; this.stateT = 0; this.dashHit.clear();
+          this.dashKind = kind; this.dashT = kind === 'emerald' ? c.eDashTime : c.dashTime; this.state = 'dash'; this.stateT = 0; this.dashHit.clear(); this._perf = false;
           this.facing = this.dashDx !== 0 ? Math.sign(this.dashDx) : this.facing;
           this.vy = 0; this.vx = 0;
           this.invulnT = Math.max(this.invulnT, this.dashT + (kind === 'emerald' ? 0.06 : 0.07));
@@ -3868,7 +3912,7 @@ body.touch-on #touch { display: block; }
   class LionBoss extends Boss {
     constructor(cx, cy) {
       super('lion', cx - 75, cy - 75); this.homeX = cx; this.homeY = cy; this.roarT = 0; this.atkT = 1.2; this.pattern = 0; this.cd = 1.4;
-      this.illusion = null; this.illusionRespawn = 0; this.phase3Started = false; this.aimY = cy; this.lasersLeft = 0; this.fxColor = 'red'; this.phaseNames = { 1: 'Отрицание', 2: 'Гнев', 3: 'Торг' };
+      this.illusion = null; this.illusionRespawn = 0; this.phase3Started = false; this.aimY = cy; this.lasersLeft = 0; this.illHits = 0; this.torgAsked = false; this.torgT = 0; this.fxColor = 'red'; this.phaseNames = { 1: 'Отрицание', 2: 'Гнев', 3: 'Торг' };
     }
     get pct() { return this.hp / this.maxHp; }
     update(dt, G) {
@@ -3922,12 +3966,22 @@ body.touch-on #touch { display: block; }
     // ---- Фаза 3: Торг ----
     startPhase3(G) {
       this.phase = 3; this.phase3Started = true; this.invuln = true; this.roarT = 0.8; this.cd = 1.4; this.lasersLeft = 0; this.illusion = null; this.illusionRespawn = 1.0;
+      this.illHits = 0; this.torgAsked = false; this.torgT = 0;
+      // Каждая попытка Торга начинается с чистого листа: выбор можно сделать заново.
+      if (G.flags) { delete G.flags.c_final; delete G.flags.badEnded; }
       BWC.Audio.sfx('roar'); G.shake(16);
     }
     spawnIllusion(G) {
       const p = G.player; this.illusion = { cx: 640 + U.rand(-160, 160), cy: 110, t: 0, alpha: 0, alive: true, size: 68, cdHit: 0 };
     }
     updatePhase3(dt, G, p) {
+      // Финальный выбор «Торг»: один раз за попытку, до появления иллюзии.
+      this.torgT += dt;
+      if (!this.torgAsked && !G.scriptBusy() && this.torgT > 0.55 && !G.flags.badEnded) {
+        this.torgAsked = true;
+        G.runScript(BWC.Story.L8_torg(), () => { if (G.flags.c_final === 'strike') G.playBadEnding(); });
+        return;
+      }
       this.cd -= dt; const A_ = this.arena;
       if (this.cd <= 0) { this.cd = 2.5; this.aimFan(G, p, 5, 0.5, 215); this.roarT = 0.35; }
       if (!this.illusion && this.illusionRespawn > 0) { this.illusionRespawn -= dt; if (this.illusionRespawn <= 0) { this.spawnIllusion(G); G.onLionIllusion(true); } }
@@ -3942,7 +3996,9 @@ body.touch-on #touch { display: block; }
           for (const e of G.ents) { if (e.kind === 'projectile' && e.owner === 'player' && !e.dead && Math.hypot(e.cx - il.cx, e.cy - il.cy) < 52) { hit = true; e.dead = true; break; } }
           if (p.state === 'attack' && p.attackT >= p.cfg.atkActive[0] && p.attackT <= p.cfg.atkActive[1]) { if (Math.hypot(p.cx + p.facing * 30 - il.cx, p.cy - il.cy) < 78) hit = true; }
           if (hit) {
+            this.illHits++;
             BWC.Audio.sfx('fail'); BWC.FX.burst(il.cx, il.cy, 'white', 24, 220, { r: 9 }); BWC.FX.ring(il.cx, il.cy, '#ffffff', 10, 90, 0.35, 5);
+            if (this.illHits >= 3) { G.playBadEnding(); return; }
             G.onLionIllusion(false); this.illusion = null; this.illusionRespawn = 1.5;
           }
         }
@@ -4017,8 +4073,10 @@ body.touch-on #touch { display: block; }
   const d = (lines) => ({ t: 'dialog', lines });
   const act = (fn) => ({ t: 'do', fn });
   const ban = (chapter, title) => ({ t: 'banner', chapter, title });
+  // Развилка: prompt — вопрос, options: [{text, key, val, dark?, lines?, run?}]
+  const ch = (prompt, options, speaker) => ({ t: 'choice', prompt, options, speaker: speaker || null });
 
-  S.h = { s, c, d, act, ban };
+  S.h = { s, c, d, act, ban, ch };
 
   // ============ ПРОЛОГ ============
   S.prologue = () => [
@@ -4088,6 +4146,10 @@ body.touch-on #touch { display: block; }
       ['ugol', 'Запомни одно: Лев666 рано или поздно пробьётся в этот мир. Остановить его можно, лишь собрав семь Изумрудов Кош-Хаоса. Они разбросаны по всей планете. На перевале тебя встретит кот из лесного дозора. Удачи!'],
       ['narr', 'Мастер Уголёк — старый чёрный кот, хранитель тайн мироздания — пошёл вниз по склону и вскоре скрылся среди деревьев.']
     ]),
+    ch('Что сказать Угольку на прощание?', [
+      { text: 'Поблагодарить: «Спасибо, что предупредил меня»', key: 'c_ugol', val: 'kind', lines: [['ugol', 'Храни свет в сердце, Буся. Он и есть твой компас.']] },
+      { text: 'Резко: «Хватит загадок, говори прямо!»', key: 'c_ugol', val: 'harsh', dark: true, lines: [['ugol', 'Прямо? Прямо — не всегда значит честно. Учись терпению, Проматерь.']] }
+    ], 'mother'),
     act(G => { G.flags.ugolMet = true; G.updateObjective(); })
   ];
   S.meetSnow = () => [
@@ -4097,7 +4159,12 @@ body.touch-on #touch { display: block; }
       ['snow','Я Снежок, командир дозора. Нас было четверо. Чудище загнало остальных за ворота.'],
       ['mother','Тогда пойдём за ними. Только не называй меня Белая. Меня зовут Буся.'],
       ['snow','Хорошо, Буся. Когда зверь бросится, отпрыгни. Бей, пока он оглушён.']
-    ]),act(G=>{G.flags.snowMet=true;})
+    ]),
+    ch('Снежок ждёт ответа.', [
+      { text: '«Спасибо, что прикрываешь. Вдвоём справимся»', key: 'c_snow', val: 'kind', lines: [['snow', 'Прикрывать — моя работа. Но… спасибо, что сказала.']] },
+      { text: '«Я справлюсь и одна. Не путайся под лапами»', key: 'c_snow', val: 'harsh', dark: true, lines: [['snow', 'Посмотрим, как ты запоёшь, когда он разбежится.']] }
+    ], 'mother'),
+    act(G=>{G.flags.snowMet=true;})
   ];
   S.L1_bossIntro = () => [
     d([
@@ -4274,7 +4341,11 @@ body.touch-on #touch { display: block; }
       ['michael', 'Мы не враги! Кристалл вышел из-под контроля! Он… он втягивает наш мир в ваш!'],
       'Мурз резко дёрнулся — его механическая лапа сама собой нацелилась на Бусю.',
       ['murz', 'Нас… заставляют…']
-    ])
+    ]),
+    ch('Мурз и Майкл замерли. Что делать?', [
+      { text: 'Опустить когти: «Я вам верю»', key: 'c_crystal', val: 'trust', lines: [['michael', 'Спасибо. Мы не подведём.'], ['murz', '…спа…си…бо…']] },
+      { text: 'Ударить первым, пока они не опомнились', key: 'c_crystal', val: 'strike', dark: true, lines: [['snow', 'Стой! Ты же видишь — они не в себе!'], ['michael', 'Поздно… Кристалл… уже проснулся…']] }
+    ], 'mother')
   ];
   S.L4_crystal_fight = () => [
     c('crystal', 'Глава 6 · Истинная угроза', [
@@ -4420,6 +4491,10 @@ body.touch-on #touch { display: block; }
       ['shaman', 'Теперь она может защитить себя сама. Магия взгляда — её оружие, а смена облика — её путь.'],
       ['snow', 'Она растёт быстрее, чем мы думали.']
     ]),
+    ch('Пепел Мурки-Тени ещё тлеет. Что сделать?', [
+      { text: 'Пощадить тень: «Она была копией — но не злом»', key: 'c_murka', val: 'mercy', lines: [['shaman', 'Милосердие — тоже сила. Пусть идёт с миром.']] },
+      { text: 'Растоптать пепел', key: 'c_murka', val: 'harsh', dark: true, lines: [['snow', 'Жестоко… но она бы не пощадила нас.'], ['mother', 'Пусть запомнит.']] }
+    ], 'mother'),
     act(G => { G.giveAbility('gaze'); G.giveAbility('swap'); G.flags.murkaDead = true; G.updateObjective(); })
   ];
   S.L5_outro = () => [
@@ -4562,36 +4637,102 @@ body.touch-on #touch { display: block; }
       'Впереди — Ядро Пустоты. Лев666 ждёт: Отрицание, Гнев… и Торг.'
     ], 'void')
   ];
-  S.L8_ending = () => [
-    c('hug_paw', 'Глава 10 · Последняя Тень', [
-      'Лев666 отступил впервые за вечность. Но прежде чем исчезнуть, он швырнул в неё последний козырь — механическую лапу Мурза, в которой застряла душа Майкла:',
-      ['lion', 'Ты не сможешь уничтожить меня, не уничтожив их!'],
-      'Котородица взмахнула лапой — и мир замер. Вместо атаки она обняла механическую лапу.',
-      ['koto', 'Прощай, друг.'],
-      'Лапа рассыпалась в пыль, а души Мурза и Майкла освободились, превратившись в две звезды над головой.',
-      'Лев666 взревел от ярости — его планы рухнули окончательно.',
-      'Трещины в реальности затянулись. Техно-Кот и Луттиана начали восстанавливаться, а Котородица снова стала обычной белой кошкой.',
-      ['daughter', 'Мама?'],
-      ['mother', 'Всё в порядке, малыш. Всё в порядке…']
-    ]),
-    c('epilogue', 'Эпилог', [
+  S.L8_ending = () => {
+    const dk = (BWC.Game && BWC.Game.flags && BWC.Game.flags.darkCount) || 0;
+    const epi = [
       'Год спустя. На поле из лунных цветов играют две белые кошки — большая и маленькая. Снежок с серебряным мечом наблюдает за ними.',
       'Приносят корзинку с печеньем.',
       'В небе светятся две новые звезды — рядом, как и при жизни.',
       'Где-то во вселенной Лев666 выл от бессилия.'
+    ];
+    if (dk >= 2) epi.push('Только иногда, когда дочь засыпает, Буся подолгу смотрит на свои когти и вспоминает, скольким она не дала второго шанса. И просит прощения — у тех, кого уже нет.');
+    return [
+      c('hug_paw', 'Глава 10 · Последняя Тень', [
+        'Лев666 отступил впервые за вечность. Но прежде чем исчезнуть, он швырнул в неё последний козырь — механическую лапу Мурза, в которой застряла душа Майкла:',
+        ['lion', 'Ты не сможешь уничтожить меня, не уничтожив их!'],
+        'Котородица взмахнула лапой — и мир замер. Вместо атаки она обняла механическую лапу.',
+        ['koto', 'Прощай, друг.'],
+        'Лапа рассыпалась в пыль, а души Мурза и Майкла освободились, превратившись в две звезды над головой.',
+        'Лев666 взревел от ярости — его планы рухнули окончательно.',
+        'Трещины в реальности затянулись. Техно-Кот и Луттиана начали восстанавливаться, а Котородица снова стала обычной белой кошкой.',
+        ['daughter', 'Мама?'],
+        ['mother', 'Всё в порядке, малыш. Всё в порядке…']
+      ]),
+      c('epilogue', 'Эпилог', epi),
+      { t: 'credits' },
+      c('secret', '', [
+        'Лев666 — бледная тень былого величия — стоит на коленях в пустоте, его грива седая и безжизненная:',
+        ['lion', 'Конец… первой версии. Радуйтесь… пока не готова вторая…'],
+        'Тело рассыпается на чёрные песчинки, но глаза вспыхивают торжеством.',
+        'В пустоте происходит взрыв: из разрыва реальности выходит кот, словно Майкл, но не он: шерсть пепельная, а глаза — синие, как у Буси-дочери.',
+        'Белый свет заливает его зрачки:',
+        ['voice', 'Система перезагружена.'],
+        'В Луттиане Буся-мать вздрогнула и прижала дочь: где-то там, за пределами миров, синие глаза становились белыми.',
+        'КОНЕЦ… ИЛИ НАЧАЛО?'
+      ]),
+      act(G => { G.finishGame(); })
+    ];
+  };
+
+  // ============ ФИНАЛ. ТОРГ (выбор) И ПЛОХАЯ КОНЦОВКА ============
+  S.L8_torg = () => [
+    d([
+      ['lion', 'Ты не сможешь уничтожить меня, не уничтожив её. Отдай изумруды — и девочка останется жива.'],
+      ['lion', 'Одно движение лапой — и всё кончится. Или ударь — и я покажу, что будет.']
     ]),
-    { t: 'credits' },
-    c('secret', '', [
-      'Лев666 — бледная тень былого величия — стоит на коленях в пустоте, его грива седая и безжизненная:',
-      ['lion', 'Конец… первой версии. Радуйтесь… пока не готова вторая…'],
-      'Тело рассыпается на чёрные песчинки, но глаза вспыхивают торжеством.',
-      'В пустоте происходит взрыв: из разрыва реальности выходит кот, словно Майкл, но не он: шерсть пепельная, а глаза — синие, как у Буси-дочери.',
-      'Белый свет заливает его зрачки:',
-      ['voice', 'Система перезагружена.'],
-      'В Луттиане Буся-мать вздрогнула и прижала дочь: где-то там, за пределами миров, синие глаза становились белыми.',
-      'КОНЕЦ… ИЛИ НАЧАЛО?'
+    ch('Лев666 ждёт ответа…', [
+      { text: 'Опустить когти и обнять дочь', key: 'c_final', val: 'hug', lines: [['mother', 'Я не буду с тобой драться. Никогда.']], run: G => { G.objective = 'Подойдите к дочери и нажмите E — обнять'; } },
+      { text: 'Ударить Льва изо всех сил', key: 'c_final', val: 'strike', dark: true, lines: [['lion', 'Как я и думал.']] }
+    ], 'mother')
+  ];
+  S.bad_ending = () => [
+    c('bad_end', 'Глава 10 · Торг проигран', [
+      'Когти Котородицы вонзились в ладонь. Иллюзия дочери рассыпалась пеплом — и вместе с ней треснула связь с изумрудами.',
+      ['lion', 'Ты выбрала силу. Сила — моя.'],
+      'Лев666 поглотил семь изумрудов, а с ними — Луттиану, Техно-Кот и всё, что Буся любила.',
+      'В пустоте осталась одна белая кошка. Она звала дочь, но голос уже никто не слышал.',
+      ['daughter', '…мама?'],
+      'Тьма сомкнулась. Миры не родились вновь.'
     ]),
-    act(G => { G.finishGame(); })
+    c('void', '', [
+      'Где-то далеко, в другой версии себя, Буся всё ещё держит дочь за лапу. Но это уже другая история.'
+    ]),
+    { t: 'credits', lines: S.creditsBad },
+    c('bad_end', 'КОНЕЦ… НЕ ТОТ', [
+      'Титры смолкли. Тьма не отпустила никого.',
+      'Попробуйте иначе — истинная концовка ждёт за другим выбором.'
+    ])
+  ];
+
+  // Записи дневника с отзвуком выборов (показываются после основной записи главы)
+  S.diaryNote = function (save, def) {
+    const f = (save && save.flags) || {}; const id = def.id; const out = [];
+    if (id === 9) { if (f.c_ugol === 'kind') out.push('Уголёк улыбнулся, когда я поблагодарила. Кажется, ему давно не говорили спасибо.'); else if (f.c_ugol === 'harsh') out.push('Я нагрубила Угольку. Он не обиделся — только вздохнул. Почему-то от этого стало стыдно.'); }
+    if (id === 10) { if (f.c_snow === 'kind') out.push('Снежок держится так, будто ему давно не говорили «спасибо». Я скажу ещё раз.'); else if (f.c_snow === 'harsh') out.push('Я оттолкнула Снежка. Он всё равно пошёл следом. Упрямый.'); }
+    if (id === 4) { if (f.c_crystal === 'trust') out.push('Я поверила Мурзу и Майклу. Надеюсь, они не подведут.'); else if (f.c_crystal === 'strike') out.push('Я ударила первым. Снежок прав — надо было сначала посмотреть в глаза.'); }
+    if (id === 5) { if (f.c_murka === 'mercy') out.push('Я не стала топтать пепел Мурки. Она была копией — но не злом.'); else if (f.c_murka === 'harsh') out.push('Я растоптала пепел. Снежок промолчал. Почему-то это молчание громче слов.'); }
+    if (id === 8) { if (f.c_final === 'strike') out.push('Я выбрала силу. И всё вокруг стало пеплом.'); else if (f.c_final === 'hug') out.push('Я выбрала обнять. Кажется, именно этого он и боялся.'); }
+    if ((f.darkCount || 0) >= 2 && id !== 8) out.push('На сердце темнеет. Иногда проще ударить, чем понять. Я замечаю это всё чаще.');
+    if (f.badEnd && !save.completed) out.push('Лев666 победил. Но где-то есть версия меня, которая всё ещё обнимает дочь.');
+    if ((f.shards || 0) > 0) out.push('Осколков воспоминаний: ' + f.shards + '.');
+    return out.length ? '\n\n' + out.join('\n\n') : '';
+  };
+
+  S.creditsBad = [
+    'Bousya: Worlds of Chaos',
+    '',
+    'ПЛОХАЯ КОНЦОВКА',
+    '',
+    'Вы выбрали силу — и тьма забрала всё.',
+    '',
+    'Лев666 поглотил три вселенные.',
+    'Буся-мать так и не услышала ответа дочери.',
+    '',
+    '…Но где-то в другой версии себя она всё ещё гладит дочь по голове.',
+    '',
+    'Попробуйте иначе: вернитесь к развилке в финале.',
+    '',
+    'Спасибо за игру!'
   ];
 
   S.credits = [
@@ -4608,7 +4749,7 @@ body.touch-on #touch { display: block; }
     'Музыка и звук — синтез Web Audio API',
     'Движок — чистый HTML5 / CSS3 / JavaScript',
     '',
-    '19 уровней · 4 босса · 7 Изумрудов Кош-Хаоса',
+    '23 уровня · 4 босса · 7 Изумрудов Кош-Хаоса · выборы и две концовки',
     '',
     'Спасибо за игру!',
     '',
@@ -5207,9 +5348,11 @@ body.touch-on #touch { display: block; }
   journey(9,'Лес Луттианы','forest',85,(b,{gap,step,marks,ledges})=>{
     step(12,4,2);gap(22,3);step(31,5,2);step(36,5,4);gap(44,7);
     ledges([19,17,3],[26,16,4],[44,18,3],[49,18,4],[57,17,5],[63,15,3]);
-    marks('c',18,42,55);marks('B',6,28,54,69,75);marks('x',27,60);b.put(38,15,'h');
+    marks('c',18,42,55);marks('B',6,28,54,69,75);marks('x',27,60);b.put(38,15,'h');marks('o',19,43,66);
   },{
-    intro:S.L1_intro,actions:[point(72,20,'Поговорить с Угольком',G=>G.runScript(S.L1_ugol()),'ugolMet',112)],
+    intro:S.L1_intro,
+    barks:[{x1:480,x2:760,who:'ugol',text:'Не бойся травы под лапами, Буся. Она помнит тебя.'},{x1:1900,x2:2200,who:'mother',text:'Странное место… но здесь пахнет домом.'}],
+    actions:[point(72,20,'Поговорить с Угольком',G=>G.runScript(S.L1_ugol()),'ugolMet',112)],
     doorOpen:G=>!!G.flags.ugolMet,objective:G=>G.flags.ugolMet?exit:'Идите вдоль огней к чёрному коту на поляне',
     hints:[{x1:0,x2:650,text:'A / D — идти   ·   Пробел — прыгать   ·   J — удар   ·   K — рывок'},
       {x1:650,x2:1950,text:'Над пропастью прыгайте с уступа на уступ. Маяк сохранит путь.'}],
@@ -5218,9 +5361,10 @@ body.touch-on #touch { display: block; }
   journey(10,'Дозорный перевал','forest',99,(b,{gap,step,marks,ledges})=>{
     step(15,6,3);step(21,6,6);gap(27,9);step(36,5,5);step(41,4,3);
     ledges([10,18,3],[28,13,3],[33,14,2],[55,17,4],[61,15,4],[68,14,4]);
-    step(74,5,5);marks('x',8,51,66);marks('c',13,48,81);marks('B',5,49,84,91);
+    step(74,5,5);marks('x',8,51,66);marks('c',13,48,81);marks('B',5,49,84,91);marks('o',12,52,70);
     b.put(38,12,'f');b.put(63,12,'f');b.put(56,16,'h');b.rect(58,19,3,1,'^');
   },{
+    barks:[{x1:220,x2:460,who:'snow',text:'Тише… Чудище слышит каждый шорох.'},{x1:1500,x2:1850,who:'snow',text:'Держись рядом. Я знаю тропу.'}],
     actions:[point(87,20,'Познакомиться со Снежком',G=>G.runScript(S.meetSnow()),'snowMet',108)],
     doorOpen:G=>!!G.flags.snowMet,objective:G=>G.flags.snowMet?exit:'Найдите командира стражи за перевалом',
     hints:guide('К стене + прыжок — взобраться. В воздухе можно сделать рывок.'),
@@ -5242,8 +5386,9 @@ body.touch-on #touch { display: block; }
     gap(16,16);gap(50,13);gap(78,12);
     ledges([17,18,3,'H'],[22,16,4,'H'],[28,17,3],[39,18,4],[44,16,3],[49,15,4,'H'],
       [55,17,3,'H'],[60,18,3],[78,18,4],[83,16,4,'H'],[88,15,4,'H'],[92,17,3]);
-    marks('c',13,35,71);marks('x',10,41,73,95);marks('B',7,38,70,94);b.put(30,13,'f');b.put(54,12,'f');
+    marks('c',13,35,71);marks('x',10,41,73,95);marks('B',7,38,70,94);b.put(30,13,'f');b.put(54,12,'f');marks('o',34,72);
   },{
+    barks:[{x1:200,x2:520,who:'mother',text:'Утренняя роса… Капли как маленькие звёзды.'}],
     actions:[signal(23,16,'dew1','Собрать росу','Капля дрожит на кончике уса'),signal(50,15,'dew2','Собрать росу','В воде отражается храм'),signal(89,15,'dew3','Собрать росу','Из храма доносится звон')],
     doorOpen:G=>all(G,['dew1','dew2','dew3']),objective(G){return this.doorOpen(G)?exit:'Соберите три капли на скрытых мостах: '+count(G,['dew1','dew2','dew3']);},
     hints:guide('Включите Изумрудное Зрение (V или ◉), чтобы встать на скрытые платформы.')
@@ -5252,9 +5397,10 @@ body.touch-on #touch { display: block; }
   // The three lessons share a dedicated sanctuary, not the crystal map.
   journey(13,'Алтарь Снежка','temple',98,(b,{step,marks,ledges})=>{
     step(50,4,4);ledges([9,18,5],[16,16,6],[23,18,4],[55,17,4],[66,16,3],[75,16,3]);
-    marks('B',6,19,26,47,55,60,81,90);marks('c',29,45,57,87);
+    marks('B',6,19,26,47,55,60,81,90);marks('c',29,45,57,87);marks('o',22,72);
   },{
     intro:S.L4_intro,runeCells:[[64,19],[73,19],[82,19]],
+    barks:[{x1:700,x2:1000,who:'snow',text:'Смотри в оба. Зеркало любит подшутить.'}],
     actions:[point(34,20,'Вызвать отражение',G=>G.runScript(S.L4_t1_start()),'t1',112),
       point(51,18,'Начать тренировку со Снежком',G=>{
         if(!G.flags.t1)return G.whisper('Сначала победи отражение у зеркала');
@@ -5321,8 +5467,9 @@ body.touch-on #touch { display: block; }
   journey(15,'Звёзды над утёсом','night',94,(b,{gap,step,marks,ledges})=>{
     gap(19,12);gap(55,15);step(34,6,4);step(42,5,7);step(48,5,4);
     ledges([14,17,4],[20,15,4],[26,16,4],[55,17,3],[60,15,4],[66,17,3]);
-    marks('B',11,32,54,71,86);marks('c',16,53,73);
+    marks('B',11,32,54,71,86);marks('c',16,53,73);marks('o',31,80);
   },{
+    barks:[{x1:1500,x2:1850,who:'snow',text:'Здесь звёзды ближе всего. Сядешь рядом?'}],
     actions:[point(81,20,'Сесть рядом со Снежком',G=>G.runScript(S.L4_romance()),'romance',110)],
     doorOpen:G=>!!G.flags.romance,objective:G=>G.flags.romance?exit:'Найдите Снежка на дальнем краю утёса',
     drawExtra(c,G){actor(c,G,'snow',81,20);}
@@ -5331,9 +5478,9 @@ body.touch-on #touch { display: block; }
     step(12,7,4);gap(23,20);gap(72,18);
     ledges([22,17,4],[28,14,4],[34,15,3,'H'],[39,18,4],[72,17,4,'H'],[79,14,4],[85,16,4]);
     for(const x of [49,66,96])b.col(x,0,19,'S');
-    marks('c',21,46,70,93);marks('m',47,64,94);marks('B',10,45,69,100);marks('x',8,56,104);
+    marks('c',21,46,70,93);marks('m',47,64,94);marks('B',10,45,69,100);marks('x',8,56,104);marks('o',60);
     b.put(31,12,'f');b.put(86,11,'f');b.put(61,19,'t');
-  },{doorOpen:G=>!G.world.countChar('S'),objective:G=>G.world.countChar('S')?'Пробейте завалы Вспышкой и спуститесь к залу':exit,
+  },{barks:[{x1:200,x2:520,who:'mother',text:'Лёд любит тишину. Ступай мягче.'}],doorOpen:G=>!G.world.countChar('S'),objective:G=>G.world.countChar('S')?'Пробейте завалы Вспышкой и спуститесь к залу':exit,
     hints:guide('Двойной прыжок и рывок помогут преодолеть провалы. Скрытые опоры видны со Зрением.')});
 
   journey(5,'Охота Мурки-Тени','night',150,(b,{gap,step,marks,ledges})=>{
@@ -5631,7 +5778,7 @@ body.touch-on #touch { display: block; }
   const U = BWC.U;
   let G = null;
   const el = {};
-  const IDS = ['title', 'title-menu', 'btn-continue', 'story', 'story-panel', 'story-chapter', 'story-title', 'story-text', 'story-hint', 'story-skip', 'dialog', 'dialog-portrait', 'dialog-name', 'dialog-text', 'dialog-hint', 'pause', 'pause-stats', 'btn-resume', 'btn-pause-controls', 'btn-pause-menu', 'gameover', 'gameover-sub', 'btn-respawn', 'btn-gameover-menu', 'controls', 'btn-controls-back', 'opt-touch', 'opt-sound', 'exit', 'btn-exit-back', 'banner', 'banner-chapter', 'banner-title', 'toast', 'fade'];
+  const IDS = ['title', 'title-menu', 'btn-continue', 'story', 'story-panel', 'story-chapter', 'story-title', 'story-text', 'story-hint', 'story-skip', 'dialog', 'dialog-portrait', 'dialog-name', 'dialog-text', 'dialog-choices', 'dialog-hint', 'pause', 'pause-stats', 'btn-resume', 'btn-pause-controls', 'btn-pause-menu', 'gameover', 'gameover-sub', 'btn-respawn', 'btn-gameover-menu', 'controls', 'btn-controls-back', 'opt-touch', 'opt-sound', 'exit', 'btn-exit-back', 'banner', 'banner-chapter', 'banner-title', 'toast', 'fade'];
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let bannerTimer = 0, toastTimer = 0;
 
@@ -5676,7 +5823,7 @@ body.touch-on #touch { display: block; }
   // ============ ЭКРАНЫ ============
   UI.hideScreens = function () { document.querySelectorAll('.screen').forEach(k => k.classList.add('hidden')); };
   UI.hideStoryUI = function () { el.story.classList.add('hidden'); el.story.classList.remove('slide-mode', 'cut-mode', 'credits-mode'); };
-  UI.closeDialogUI = function () { el.dialog.classList.add('hidden'); el.dialog.classList.remove('side-right'); UI.dlg.active = false; };
+  UI.closeDialogUI = function () { el.dialog.classList.add('hidden'); el.dialog.classList.remove('side-right'); if (el['dialog-choices']) { el['dialog-choices'].classList.add('hidden'); el['dialog-choices'].innerHTML = ''; } UI.dlg.active = false; };
   UI.hideAllOverlays = function () { UI.hideScreens(); UI.hideStoryUI(); UI.closeDialogUI(); if (UI.script) { UI.script = null; UI.cur = null; } el.banner.classList.add('hidden'); };
   UI.showTitle = function () {
     UI.hideAllOverlays(); el['title-menu'].style.display = '';
@@ -5752,8 +5899,9 @@ body.touch-on #touch { display: block; }
   UI.enterStep = function (st) {
     if (st.t === 'slide' || st.t === 'cut') UI.showStoryStep(st);
     else if (st.t === 'dialog') UI.openDialog(st.lines);
+    else if (st.t === 'choice') UI.openChoice(st);
     else if (st.t === 'banner') UI.showBanner(st.chapter, st.title);
-    else if (st.t === 'credits') UI.openCredits();
+    else if (st.t === 'credits') UI.openCredits(st.lines);
     else if (st.t === 'wait') { }
   };
   UI.updateScript = function (dt) {
@@ -5765,6 +5913,8 @@ body.touch-on #touch { display: block; }
       if (adv) { BWC.Audio.sfx('select'); UI.nextStep(); }
     } else if (st.t === 'dialog') {
       UI.updateDialog(dt, adv);
+    } else if (st.t === 'choice') {
+      for (let i = 0; i < st.options.length && i < 3; i++) { if (BWC.Input.pressed('choice' + (i + 1))) { UI.chooseOption(i); return; } }
     } else if (st.t === 'banner') {
       if (UI.phaseT > 1.45 || (adv && UI.phaseT > 0.3)) { el.banner.classList.add('hidden'); UI.nextStep(); }
     } else if (st.t === 'wait') {
@@ -5802,8 +5952,9 @@ body.touch-on #touch { display: block; }
     const pn = el['story-panel']; pn.style.animation = 'none'; void pn.offsetWidth; pn.style.animation = '';
     UI.sceneKey = ''; UI.sceneT = 0;
   };
-  UI.openCredits = function () {
-    const lines = BWC.Story.credits, per = 10; UI.creditsPages = [];
+  UI.openCredits = function (lines) {
+    lines = (lines && lines.length) ? lines : BWC.Story.credits;
+    const per = 10; UI.creditsPages = [];
     for (let i = 0; i < lines.length; i += per) UI.creditsPages.push(lines.slice(i, i + per));
     UI.creditsIdx = 0; UI.renderCreditsPage();
   };
@@ -5823,8 +5974,45 @@ body.touch-on #touch { display: block; }
   };
 
   UI.openDialog = function (lines) {
+    el['dialog-choices'].classList.add('hidden'); el['dialog-choices'].innerHTML = '';
     dlg.active = true; dlg.lines = (lines || []).map(l => Array.isArray(l) ? l : ['narr', l]); dlg.idx = 0; dlg.chars = 0; dlg.soundT = 0;
     el.dialog.classList.remove('hidden'); el.dialog.style.animation = 'none'; void el.dialog.offsetWidth; el.dialog.style.animation = ''; UI.showDialogLine();
+  };
+  // ===== ВЫБОР ОТВЕТА (сюжетные развилки) =====
+  UI.openChoice = function (st) {
+    dlg.active = false; dlg.lines = []; dlg.idx = 0;
+    el.dialog.classList.remove('hidden', 'side-right'); el.dialog.style.animation = 'none'; void el.dialog.offsetWidth; el.dialog.style.animation = '';
+    const who = st.speaker || 'narr', names = BWC.CFG.NAMES; const name = names[who] !== undefined ? names[who] : who;
+    const nameEl = el['dialog-name']; nameEl.textContent = name; nameEl.style.display = name ? 'inline-block' : 'none';
+    const pc = el['dialog-portrait'].getContext('2d'); pc.imageSmoothingEnabled = false; pc.fillStyle = '#0d0920'; pc.fillRect(0, 0, 128, 128);
+    let key = who; if (who === 'voice' || who === 'shard' || who === 'narr') key = 'narr';
+    const pt = BWC.Art.portraits[key] || BWC.Art.portraits.narr; if (pt) pc.drawImage(pt, 0, 0, 128, 128);
+    el['dialog-text'].textContent = st.prompt || '';
+    el['dialog-hint'].textContent = 'Выберите ответ: 1–' + Math.min(3, st.options.length) + ' или клик';
+    const box = el['dialog-choices']; box.innerHTML = ''; st._done = false;
+    st.options.forEach((o, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn' + (o.dark ? ' dark' : '');
+      b.innerHTML = '<span class="key">' + (i + 1) + '</span>' + esc(o.text);
+      b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
+      b.addEventListener('click', e => { e.stopPropagation(); UI.chooseOption(i); });
+      box.appendChild(b);
+    });
+    box.classList.remove('hidden');
+  };
+  UI.chooseOption = function (i) {
+    const st = UI.cur; if (!st || st.t !== 'choice' || st._done) return;
+    const o = st.options[i]; if (!o) return;
+    st._done = true; UI.clickAdv = false;
+    BWC.Audio.sfx(o.dark ? 'seal' : 'select');
+    if (G) {
+      if (o.key) G.flags[o.key] = o.val;
+      if (o.dark) { G.flags.darkCount = (G.flags.darkCount || 0) + 1; if (G.flashScreen) G.flashScreen('#4a0a1e', 0.22); }
+      if (o.key) { const log = Array.isArray(G.flags.choices) ? G.flags.choices : (G.flags.choices = []); log.push(o.key + ':' + o.val); if (G.saveSnapshot) G.saveSnapshot(); }
+      if (typeof o.run === 'function') { try { o.run(G); } catch (e) { console.error('choice run', e); } }
+    }
+    el['dialog-choices'].classList.add('hidden'); el['dialog-choices'].innerHTML = '';
+    if (o.lines && o.lines.length) { UI.cur = { t: 'dialog' }; UI.openDialog(o.lines); UI.phaseT = 0; }
+    else UI.nextStep();
   };
   UI.showDialogLine = function () {
     const l = dlg.lines[dlg.idx] || ['narr', '']; const who = l[0] || 'narr', text = l[1] || '', side = l[2];
@@ -6279,7 +6467,7 @@ body.touch-on #touch { display: block; }
         if(b.offsetTop<list.scrollTop || b.offsetTop+b.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=b.offsetTop-list.clientHeight/2;
         for (const page of list.children) page.classList.toggle('selected', page === b);
         $('chapter-no').textContent = def.chapter + (s.best[def.id] ? '　 ·　' + B.U.fmtTime(s.best[def.id]) : '');
-        $('place').textContent = def.name; $('memory').textContent = entries[i-1];
+        $('place').textContent = def.name; $('memory').textContent = entries[i-1] + (B.Story && B.Story.diaryNote ? B.Story.diaryNote(s, def) : '');
         $('goal').textContent = origin === 'pause' && i === current ? G.objective : 'Помощь в бою продлевает защиту после удара и ускоряет восстановление маны.';
       };
       b.onclick = b.onfocus = select; $('pages').append(b); if (i === current) select();
@@ -6332,6 +6520,7 @@ body.touch-on #touch { display: block; }
     // Эпичные эффекты: вспышка экрана, замедление, кинополосы, наезд камеры, молнии.
     flash: { a: 0, color: '#ffffff' }, slowT: 0, slowScale: 1, cineT: 0, cineMax: 0, zoomPunch: 0,
     lightningT: 4, lightningFlash: 0, heartT: 0,
+    says: [], bossRun: null, badEndToast: false,
     controlsFrom: 'title', exiting: false, timers: [], debug: {}
   };
 
@@ -6439,13 +6628,14 @@ body.touch-on #touch { display: block; }
   G.handlePending = function () {
     if (BWC.UI.scriptActive()) return;
     if (G.pendingFinal) { G.pendingFinal = false; G.startLevel(8, { intro: true }); return; }
-    if (G.finishing) { G.finishing = false; G.toTitle(); }
+    if (G.finishing) { G.finishing = false; const bad = G.badEndToast; G.badEndToast = false; G.toTitle(); if (bad) BWC.UI.toast('Лев666 победил в Торге. Истинная концовка ждёт за другим выбором.', 'Плохая концовка'); }
   };
 
   // ================= МЕНЮ И ПЕРЕХОДЫ =================
   G.toTitle = function () {
     G.timers.length = 0; BWC.Input.clearPressed();
     G.state = 'title'; G.world = null; G.player = null; G.boss = null; G.ents = []; G.levelDef = null; G.train = null; G.arenaLock = null; G.partnerChar = null; G.exiting = false; G.pendingFinal = false;
+    G.says = []; G.bossRun = null;
     G.resetSpectacle(); BWC.FX.reset(); BWC.UI.hideAllOverlays(); BWC.UI.showTitle();
     BWC.Audio.setIntensity(0); BWC.Audio.playMusic('forest', 0);
   };
@@ -6525,6 +6715,7 @@ body.touch-on #touch { display: block; }
     G.camera.x = U.clamp(cx - 640, 0, Math.max(0, G.world.pw - 1280));
     G.camera.y = U.clamp(bottom - 120 - 360, 0, Math.max(0, G.world.ph - 720));
     G.objective = ''; G.deadT = 0; G.bigText.t = 0; G.hurtFlash = 0; G.hitStopT = 0; G.shakeT = 0;
+    G.says = []; G.bossRun = null;
     G.resetSpectacle(); G.lightningT = U.rand(2.5, 6);
   };
   G.beginPlay = function () {
@@ -6556,7 +6747,15 @@ body.touch-on #touch { display: block; }
     go();
   };
   G.gotoFinal = function () { G.save.best[G.levelId] = G.levelTime; G.pendingFinal = true; };
-  G.finishGame = function () { G.save.best[8] = G.levelTime; G.save.completed = true; G.flags.completed = true; G.saveSnapshot(); G.finishing = true; };
+  G.finishGame = function () { G.save.best[8] = G.levelTime; G.save.completed = true; G.save.goodEnd = true; G.flags.completed = true; G.saveSnapshot(); G.finishing = true; };
+  G.playBadEnding = function () {
+    if (G.flags.badEnded) return;
+    G.flags.badEnded = true; G.flags.badEnd = true; G.save.badEnd = true;
+    const b = G.boss; if (b) { b.dead = true; b.invuln = true; b.illusion = null; G.boss = null; }
+    G.arenaLock = null; G.train = null; BWC.Audio.setIntensity(0); BWC.Audio.sfx('bossDown');
+    G.shake(18); G.slowmo(0.6, 0.3); G.flashScreen('#ff2a4a', 0.5); G.punch(0.14);
+    G.runScript(BWC.Story.bad_ending(), () => { G.saveSnapshot(); G.badEndToast = true; G.finishing = true; });
+  };
 
   // ================= СКРИПТЫ =================
   G.scriptBusy = function () { return BWC.UI.scriptActive(); };
@@ -6634,7 +6833,17 @@ body.touch-on #touch { display: block; }
     let hitAny = false;
     for (const e of G.ents) {
       if (e.dead) continue;
-      if (e.kind === 'projectile' && e.owner === 'enemy') { if (U.aabb(box, e)) { e.dead = true; BWC.FX.burst(e.cx, e.cy, 'white', 5, 110, { r: 6 }); } continue; }
+      if (e.kind === 'projectile' && e.owner === 'enemy') {
+        // Удар когтями отражает вражеские снаряды обратно во врага.
+        if (U.aabb(box, e) && !p.attackHitIds.has('pr' + e.id)) {
+          p.attackHitIds.add('pr' + e.id);
+          e.owner = 'player'; e.vx = -e.vx * 1.45; e.vy = -e.vy * 1.45; e.speed = Math.hypot(e.vx, e.vy); e.dmg = Math.max(2, dmg + 1); e.color = 'green'; e.type = 'orb'; e.hitIds = new Set(); e.homing = null; e.turn = 0;
+          hitAny = true;
+          BWC.FX.ring(e.cx, e.cy, '#9dffd0', 6, 52, 0.26, 4); BWC.FX.burst(e.cx, e.cy, 'green', 6, 120, { r: 6 });
+          BWC.Audio.sfx('deflect');
+        }
+        continue;
+      }
       if (!e.isEnemy || p.attackHitIds.has(e.id)) continue;
       if (U.aabb(box, e)) {
         if (e.applyDamage(dmg, p.facing, G)) { p.attackHitIds.add(e.id); hitAny = true; e.impact = G.levelTime + .12; BWC.FX.burst(e.cx + p.facing * 8, e.cy, idx === 2 ? 'gold' : 'green', 6, 150, { r: 7 }); }
@@ -6702,8 +6911,43 @@ body.touch-on #touch { display: block; }
   G.shake = function (m) { if (BWC.options.calm) return;
     G.shakeMag = G.shakeT > 0 ? Math.max(G.shakeMag, m) : m; G.shakeT = 0.25; G.camShakeT = 0.25; };
   G.hitStop = function (t) { G.hitStopT = Math.max(G.hitStopT, t); };
+  G.onPerfectDodge = function (p) {
+    if (!p || p._perf) return; p._perf = true;
+    if (p.char !== 'koto') p.mana = Math.min(p.maxMana, p.mana + 14);
+    G.slowmo(0.22, 0.35); G.flashScreen('#9dffd0', 0.16); G.punch(0.05);
+    BWC.Audio.sfx('perfect'); BWC.FX.text(p.cx, p.y - 18, 'Идеальный рывок!', '#9dffd0', true);
+    BWC.FX.ring(p.cx, p.cy, '#9dffd0', 8, 76, 0.32, 4);
+    G.save.perfects = (G.save.perfects || 0) + 1;
+  };
+  // Короткая реплика-пузырь над героем (спутники, мысли вслух).
+  G.say = function (who, text, dur) {
+    if (!G.world || !G.player) return;
+    const max = dur || Math.max(2.4, Math.min(4.8, String(text).length * 0.058));
+    G.says.push({ who, text: String(text), t: 0, max });
+    if (G.says.length > 3) G.says.shift();
+    BWC.Audio.sfx('text');
+  };
+  G.wrapSay = function (ctx, text, maxW) {
+    if (!ctx._sayW) ctx._sayW = new WeakMap();
+    let cache = ctx._sayW.get(ctx); if (!cache) { cache = new Map(); ctx._sayW.set(ctx, cache); }
+    const key = maxW + '|' + text; if (cache.has(key)) return cache.get(key);
+    const words = text.split(' '), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur); if (cache.size > 80) cache.clear(); cache.set(key, lines); return lines;
+  };
+  G.collectShard = function (pk) {
+    const key = pk.key || ('o:' + G.levelId + ':' + pk.tx + ',' + pk.ty);
+    const f = G.flags; if (!Array.isArray(f.shardKeys)) f.shardKeys = [];
+    if (f.shardKeys.includes(key)) return;
+    f.shardKeys.push(key); f.shards = (f.shards || 0) + 1;
+    BWC.Audio.sfx('emerald'); BWC.FX.ring(pk.cx, pk.cy, '#bfe6ff', 8, 120, 0.5, 5); BWC.FX.burst(pk.cx, pk.cy, 'cyan', 18, 200, { r: 8, life: 0.6 }); BWC.FX.burst(pk.cx, pk.cy, 'white', 8, 140, { r: 6 });
+    BWC.FX.text(pk.cx, pk.y - 10, 'Осколок воспоминания', '#bfe6ff', true);
+    G.flashScreen('#bfe6ff', 0.14);
+    G.saveSnapshot();
+  };
   G.onPlayerHurt = function (dmg) {
     G.shake(10); G.hitStopT = Math.max(G.hitStopT, 0.05); G.hurtFlash = 0.36; G.punch(0.05); BWC.Audio.sfx('hurt');
+    if (G.boss && G.bossRun) G.bossRun.hits++;
     if (G.train && G.train.type === 'bolts') {
       G.train.hits++;
       if (G.train.hits > G.train.maxHits) { G.train = null; G.arenaLock = null; G.player.healFull(); G.clearBolts(); G.runScript(BWC.Story.L4_t2_fail()); }
@@ -6720,7 +6964,7 @@ body.touch-on #touch { display: block; }
   G.startBoss = function (type) {
     const def = G.levelDef; if (!def || !def.bossSpawn) return; const sp = def.bossSpawn, ar = def.bossArena;
     const b = BWC.Bosses.create(type, G, { x: sp.x, y: sp.y }); if (!b) return;
-    b.arena = ar; b.invuln = true; G.ents.push(b); G.boss = b;
+    b.arena = ar; b.invuln = true; G.ents.push(b); G.boss = b; G.bossRun = { hits: 0, type };
     G.arenaLock = { x1: ar.x1, x2: ar.x2, y1: def.isFinal ? ar.y1 : undefined, y2: def.isFinal ? ar.y2 : undefined };
     BWC.Audio.playMusic(def.music, type === 'lion' ? 2 : 1); BWC.Audio.sfx('roar'); BWC.Audio.sfx('sting');
     G.shake(15); G.hitStop(0.07); G.slowmo(0.55, 0.35);
@@ -6737,7 +6981,10 @@ body.touch-on #touch { display: block; }
     BWC.Audio.setIntensity(0); if (G.levelDef) BWC.Audio.playMusic(G.levelDef.music, 0);
     BWC.Audio.sfx('win'); G.shake(16); G.hitStop(0.08); G.slowmo(0.7, 0.3);
     G.flashScreen('#ffffff', 0.72); G.punch(0.18); G.cinematic(1.9);
-    G.bigText = { text: 'Победа!', sub: boss.name + ' — повержен', t: 1.9, max: 1.9, color: '#a9ffd6' };
+    const perfect = G.bossRun && G.bossRun.hits === 0;
+    if (perfect) { G.save.perfectRuns = (G.save.perfectRuns || 0) + 1; G.flashScreen('#ffd76a', 0.3); BWC.UI.toast('Бой без единой раны', 'Идеально!'); }
+    G.bigText = { text: 'Победа!', sub: boss.name + ' — повержен' + (perfect ? ' · Идеально!' : ''), t: 1.9, max: 1.9, color: '#a9ffd6' };
+    G.bossRun = null;
     if (G.levelDef && G.levelDef.onBossDefeated) G.levelDef.onBossDefeated(G, boss);
     G.saveSnapshot();
   };
@@ -6751,7 +6998,12 @@ body.touch-on #touch { display: block; }
   };
   G.onLionIllusion = function (spawned) {
     if (spawned) G.bigText = { text: 'Торг', t: 1.2, max: 1.2, color: '#ffd0a0' };
-    else { G.bigText = { text: 'Иллюзия рассыпается…', t: 1.5, max: 1.5, color: '#ffb0bd' }; G.objective = 'Обними её (E), а не атакуй!'; }
+    else {
+      const hits = (G.boss && G.boss.illHits) || 0;
+      if (hits >= 2) { G.bigText = { text: 'Ещё удар — и всё кончится!', sub: 'Не бей её!', t: 1.6, max: 1.6, color: '#ff8a98' }; }
+      else G.bigText = { text: 'Иллюзия рассыпается…', sub: hits ? 'Она не настоящая. Обними её!' : '', t: 1.5, max: 1.5, color: '#ffb0bd' };
+      G.objective = 'Обними её (E), а не атакуй!';
+    }
   };
   G.onLionHug = function () {
     const b = G.boss; if (b) { b.hp = 0; b.invuln = true; b.dead = true; b.phase = 4; G.boss = null; }
@@ -6888,6 +7140,15 @@ body.touch-on #touch { display: block; }
     }
     if (G.ents.some(e => e.dead)) G.ents = G.ents.filter(e => !e.dead);
     if (!BWC.UI.scriptActive()) { try { def.tick(G, dt); } catch (e) { console.error('level tick', e); } }
+    // Реплики-пузыри: таймеры и триггеры уровня
+    for (let i = G.says.length - 1; i >= 0; i--) { G.says[i].t += dt; if (G.says[i].t >= G.says[i].max) G.says.splice(i, 1); }
+    if (def.barks && !BWC.UI.scriptActive()) {
+      for (let i = 0; i < def.barks.length; i++) {
+        const bk = def.barks[i], key = 'bark' + G.levelId + '_' + i;
+        if (G.flags[key]) continue;
+        if (p.cx >= bk.x1 && p.cx <= bk.x2) { G.flags[key] = true; G.say(bk.who, bk.text); }
+      }
+    }
     if (def.objective && !BWC.UI.scriptActive()) { try { G.objective = def.objective(G); } catch (e) { } }
     G.updateCamera(dt);
     BWC.FX.update(dt);
@@ -6960,6 +7221,29 @@ body.touch-on #touch { display: block; }
     for (const e of G.ents) { if (!e.dead) { try { e.draw(ctx, G); } catch (e2) { console.error('entity draw', e.kind, e2); } } }
     BWC.Light.combat(ctx, G);
     p.draw(ctx);
+    // речевой пузырь над героем
+    if (G.says && G.says.length) {
+      const sy = G.says[G.says.length - 1];
+      const a = Math.min(1, sy.t * 8) * Math.min(1, (sy.max - sy.t) * 3);
+      const names = CFG.NAMES; const who = sy.who || 'mother';
+      const nm = names[who] !== undefined ? names[who] : who;
+      ctx.save(); ctx.globalAlpha = U.clamp(a, 0, 1);
+      ctx.font = 'italic 16px "Segoe UI", Arial, sans-serif';
+      const lines = G.wrapSay(ctx, sy.text, 280);
+      let w = 0; for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
+      if (nm) { ctx.font = 'bold 13px "Segoe UI", Arial, sans-serif'; w = Math.max(w, ctx.measureText(nm).width + 10); }
+      const bw = Math.ceil(w) + 26, bh = lines.length * 20 + (nm ? 18 : 0) + 16;
+      const bx = Math.round(U.clamp(p.cx - bw / 2, 8, G.world.pw - bw - 8)), by = Math.round(p.y - 28 - bh - Math.min(10, sy.t * 24) + Math.sin(G.time * 5) * 1.5);
+      ctx.fillStyle = 'rgba(10,7,26,.9)'; ctx.strokeStyle = 'rgba(255,214,120,.55)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(bx + 8, by); ctx.arcTo(bx + bw, by, bx + bw, by + bh, 8); ctx.arcTo(bx + bw, by + bh, bx, by + bh, 8); ctx.arcTo(bx, by + bh, bx, by, 8); ctx.arcTo(bx, by, bx + bw, by, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const tx0 = U.clamp(p.cx, bx + 14, bx + bw - 14);
+      ctx.beginPath(); ctx.moveTo(tx0 - 7, by + bh); ctx.lineTo(tx0, by + bh + 8); ctx.lineTo(tx0 + 7, by + bh); ctx.closePath(); ctx.fillStyle = 'rgba(10,7,26,.9)'; ctx.fill();
+      let ty = by + 19;
+      if (nm) { ctx.font = 'bold 13px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = 'rgba(255,214,120,.95)'; ctx.fillText(nm, bx + 13, ty); ty += 18; }
+      ctx.font = 'italic 16px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = '#f3ecff';
+      for (const l of lines) { ctx.fillText(l, bx + 13, ty); ty += 20; }
+      ctx.restore();
+    }
     BWC.FX.draw(ctx);
     ctx.restore();
     BWC.Art.drawWeather(ctx, W.theme, G.time, camX, camY, width, 720);
