@@ -199,3 +199,28 @@ body.touch-on #touch { display: block; }
 
 #pages {position:relative;height:414px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#71ceb9 #101932;padding:4px;grid-auto-rows:min-content}
 #pages button {min-height:46px;font-size:18px;padding:10px 12px}
+
+/* Голосовые заметки живой сессии */
+#voice-panel{position:fixed;right:12px;top:12px;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);z-index:200;display:flex;flex-direction:column;gap:8px;padding:12px 14px 10px;box-sizing:border-box;background:linear-gradient(122deg,#081a30f7,#0f1633f7 65%,#18213fee);border:1px solid #abcaeb80;border-radius:12px;box-shadow:0 16px 48px #000a,inset 0 1px #9dded329;color:#eaf2ff;font-family:"Segoe UI",Arial,sans-serif;font-size:14px}
+.vn-head{display:flex;align-items:center;gap:8px;font-family:Consolas,"Courier New",monospace;font-size:12px;letter-spacing:2px;color:#91f3da;text-transform:uppercase}
+#vn-count{margin-left:auto;color:#ffd76a;letter-spacing:1px}
+.vn-x{background:none;border:1px solid #abcaeb55;border-radius:6px;color:#eaf2ff;width:26px;height:24px;line-height:1;cursor:pointer;font-size:12px}
+.vn-x:hover{background:#1d3a5e}
+#vn-where{font-size:12px;color:#9fb7d6}
+#vn-status{font-size:13px;color:#ffe4a1;min-height:18px}
+#vn-status.err{color:#ffb0bd}
+#vn-interim{font-size:16px;color:#bfe6ff;font-style:italic}
+#vn-interim:empty{display:none}
+.vn-row{display:flex;gap:6px;flex-wrap:wrap}
+.vn-btn{flex:0 0 auto;padding:6px 10px;border-radius:8px;border:1px solid #78a4c966;background:#122846;color:#eaf2ff;font-size:13px;cursor:pointer}
+.vn-btn:hover{background:#1a3d63}
+.vn-btn.rec{background:#5a1630;border-color:#ff8a98}
+.vn-manual input{flex:1 1 180px;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #78a4c966;background:#0b1b33;color:#fff;font-size:13px;outline:none;font-family:inherit}
+.vn-manual input:focus{border-color:#91f3da}
+#vn-list{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:6px;min-height:40px;max-height:46vh}
+.vn-note{padding:8px 10px;border-radius:8px;background:#0d2140cc;border:1px solid #78a4c944}
+.vn-note .vh{display:flex;gap:8px;font-family:Consolas,monospace;font-size:11px;color:#8fb4d4;margin-bottom:3px;align-items:center}
+.vn-note .vh b{color:#91f3da}
+.vn-note .vt{white-space:pre-wrap;line-height:1.35;color:#fff6e4}
+.vn-note .vn-del{margin-left:auto;background:none;border:none;color:#ff8a98;cursor:pointer;font-size:12px;padding:0 2px}
+.vn-foot{font-size:11px;color:#7c94b0;font-family:Consolas,monospace}

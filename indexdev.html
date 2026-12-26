@@ -111,6 +111,7 @@
                 <li><b>E</b><span>взаимодействие / объятие</span></li>
                 <li><b>Esc</b><span>пауза</span></li>
                 <li><b>M</b><span>звук вкл / выкл</span></li>
+                <li><b>N / F2</b><span>голосовая заметка (живая сессия: сказать правку в этом месте)</span></li>
               </ul>
             </div>
             <div class="ctrl-col">
@@ -189,5 +190,23 @@
 <script src="js/light.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/game.js"></script>
+<script src="js/voicenotes.js"></script>
+
+<!-- ГОЛОСОВЫЕ ЗАМЕТКИ (живая сессия MultiTool) -->
+<div id="voice-panel" class="hidden" aria-live="polite">
+  <div class="vn-head"><span>Голосовые заметки</span><span id="vn-count"></span><button class="vn-x" id="vn-close" title="Закрыть (N)">✕</button></div>
+  <div id="vn-where"></div>
+  <div id="vn-status">Нажмите «Говорить» и скажите правку…</div>
+  <div id="vn-interim"></div>
+  <div class="vn-row">
+    <button class="vn-btn" id="vn-talk">● Говорить</button>
+    <button class="vn-btn" id="vn-copy">Скопировать всё</button>
+    <button class="vn-btn" id="vn-dl">Скачать .txt</button>
+    <button class="vn-btn" id="vn-clear">Очистить</button>
+  </div>
+  <div class="vn-row vn-manual"><input id="vn-input" type="text" placeholder="Или напечатайте заметку и Enter…" autocomplete="off" maxlength="600"><button class="vn-btn" id="vn-add">Добавить</button></div>
+  <div id="vn-list"></div>
+  <div class="vn-foot">N / F2 — открыть или закрыть · пока панель открыта, ввод игры заблокирован</div>
+</div>
 </body>
 </html>

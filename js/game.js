@@ -571,6 +571,8 @@
       if(boss.type==='lion' && boss.canHug(p))return {label:'Обнять дочь',run:g=>boss.tryHug(g)};
       return null;
     }
+    // Уровень может дать своё действие/подсказку по E (загадки вместо кнопок).
+    if (G.levelDef && G.levelDef.actionAt) { try { const a = G.levelDef.actionAt(G, p); if (a) return a; } catch (e) { console.error('actionAt', e); } }
     let nearest=null,dist=Infinity;
     for(const a of G.actions){
       if(a.done && G.flags[a.done])continue;
@@ -638,6 +640,7 @@
       for (let i = 0; i < def.barks.length; i++) {
         const bk = def.barks[i], key = 'bark' + G.levelId + '_' + i;
         if (G.flags[key]) continue;
+        if (bk.need && !G.flags[bk.need]) continue;
         if (p.cx >= bk.x1 && p.cx <= bk.x2) { G.flags[key] = true; G.say(bk.who, bk.text); }
       }
     }

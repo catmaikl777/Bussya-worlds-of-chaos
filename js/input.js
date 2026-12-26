@@ -7,6 +7,8 @@
   ACTIONS.forEach(a => { down[a] = false; pressed[a] = false; });
   I.joy = { x: 0, y: 0, active: false };
   I.touchOpt = 'auto';
+  // Пока открыта панель голосовых заметок, игра не получает ввод с клавиатуры и геймпада.
+  I.blocked = false;
 
   const KEYMAP = {
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
@@ -20,6 +22,7 @@
   function release(a) { down[a] = false; }
 
   window.addEventListener('keydown', e => {
+    if (I.blocked) return;
     if (e.code === 'Tab' && BWC.Game.state !== 'play') return;
     const a = KEYMAP[e.code]; if (!a) return;
     if (PREVENT[e.code]) e.preventDefault();
@@ -29,7 +32,8 @@
     if (a === 'confirm') { press('confirm'); return; }
     press(a);
   });
-  window.addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (!a || a === 'mute') return; release(a); });
+  window.addEventListener('keyup', e => { if (I.blocked) return; const a = KEYMAP[e.code]; if (!a || a === 'mute') return; release(a); });
+  I.releaseAll = function () { I.clearPressed(); ACTIONS.forEach(a => down[a] = false); I.joy.x = 0; I.joy.y = 0; I.joy.active = false; };
   window.addEventListener('blur', () => { I.clearPressed(); ACTIONS.forEach(a => down[a] = false); I.joy.x = 0; I.joy.y = 0; I.joy.active = false; });
 
   // ===== ВИРТУАЛЬНЫЕ КНОПКИ =====
@@ -57,7 +61,7 @@
 
   }
 
-  I.update = function () { pollGamepad(); };
+  I.update = function () { if (I.blocked) return; pollGamepad(); };
   I.down = function (a) { return !!down[a]; };
   I.pressed = function (a) { if (pressed[a]) { pressed[a] = false; return true; } return false; };
   I.clearPressed = function () { for (const a of ACTIONS) pressed[a] = false; };
